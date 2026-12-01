@@ -1,0 +1,23 @@
+<form class="row" id="add"><input id="name" class="grow" placeholder="Event" aria-label="Event" maxlength="60" required><input id="date" type="date" aria-label="Date" required><button>Add</button></form>
+<ul id="list"></ul>
+<script>
+var events = [];
+function days(date) {
+  var now = new Date(), p = date.split("-").map(Number);
+  return Math.round((Date.UTC(p[0], p[1] - 1, p[2]) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+}
+function words(n) { return n === 0 ? "today!" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : n > 0 ? n + " days" : -n + " days ago"; }
+function draw() {
+  events.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  $("list").replaceChildren.apply($("list"), events.map(function (item, i) {
+    return el("li", {}, el("span", { className: "grow", textContent: item.name }), el("b", { textContent: words(days(item.date)) }),
+      el("button", { textContent: "×", ariaLabel: "Remove " + item.name, onclick: function () { events.splice(i, 1); save("events", events); draw(); } }));
+  }));
+}
+$("add").addEventListener("submit", function (event) {
+  event.preventDefault();
+  if (events.length >= 30) return note("Your list is full (30).");
+  events.push({ name: $("name").value.trim(), date: $("date").value }); $("add").reset(); save("events", events); draw();
+});
+load("events", []).then(function (saved) { events = saved; draw(); ready(); });
+</script>

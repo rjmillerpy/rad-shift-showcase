@@ -1,0 +1,38 @@
+<canvas id="wheel" width="240" height="240" style="display:block;margin:0 auto"></canvas>
+<p class="big" id="result" style="text-align:center;min-height:36px;margin:6px 0"></p>
+<div class="row" style="justify-content:center"><button id="spin">Spin</button></div>
+<textarea id="options" rows="4" style="width:100%;font:inherit" aria-label="Options, one per line" maxlength="1000"></textarea>
+<script>
+var ctx = $("wheel").getContext("2d"), angle = 0, spinning = false;
+var COLORS = ["#ef476f", "#ffd166", "#06d6a0", "#4dabf7", "#b197fc", "#ffa94d"];
+function options() { return $("options").value.split("\n").map(function (o) { return o.trim(); }).filter(Boolean).slice(0, 20); }
+function draw() {
+  var list = options(), slice = 2 * Math.PI / list.length;
+  ctx.setTransform(1, 0, 0, 1, 120, 120); ctx.clearRect(-120, -120, 240, 240);
+  list.forEach(function (option, i) {
+    var from = angle + i * slice;
+    ctx.fillStyle = COLORS[(i === list.length - 1 && i % 6 === 0 && i > 0) ? 3 : i % 6];
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 108, from, from + slice); ctx.fill();
+    ctx.save(); ctx.rotate(from + slice / 2); ctx.fillStyle = "#1d1d27"; ctx.font = "12px system-ui"; ctx.textAlign = "right"; ctx.fillText(option.slice(0, 14), 100, 4); ctx.restore();
+  });
+  ctx.fillStyle = "#1d1d27"; ctx.beginPath(); ctx.moveTo(100, 0); ctx.lineTo(119, -9); ctx.lineTo(119, 9); ctx.fill();
+}
+// The pick is made first, fairly; the spin then lands on it.
+function spin() {
+  var list = options();
+  if (spinning || list.length < 2) return note(list.length < 2 ? "Add at least two options." : "");
+  spinning = true; note(""); $("result").textContent = "";
+  var pick = Math.floor(Math.random() * list.length), slice = 2 * Math.PI / list.length;
+  var start = angle % (2 * Math.PI), end = 2 * Math.PI * 6 - (pick + 0.2 + Math.random() * 0.6) * slice, began = performance.now();
+  requestAnimationFrame(function frame(now) {
+    var t = Math.min(1, (now - began) / 2500);
+    angle = start + (end - start) * (1 - Math.pow(1 - t, 3)); draw();
+    if (t < 1) return requestAnimationFrame(frame);
+    spinning = false; $("result").textContent = list[pick];
+  });
+}
+$("spin").addEventListener("click", spin);
+$("options").addEventListener("input", function () { if (!spinning) draw(); });
+$("options").addEventListener("change", function () { save("options", $("options").value); });
+load("options", "Pizza\nTacos\nSushi\nNoodles\nSalad").then(function (saved) { $("options").value = saved; draw(); ready(); });
+</script>

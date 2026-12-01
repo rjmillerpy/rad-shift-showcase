@@ -73,6 +73,7 @@ def _widget(
         "category": "tool",
         "icon_emoji": emoji,
         "tags": ["of-the-day", kind.lower()],
+        "default_height": 300,
         "code": _page(title, entries, reveal),
     }
 

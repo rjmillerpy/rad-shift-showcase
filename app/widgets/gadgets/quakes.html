@@ -1,0 +1,18 @@
+<p>Magnitude 4.5 and up, last 24 hours: <b id="count">…</b></p>
+<ul id="list"></ul>
+<p class="small">Data: U.S. Geological Survey</p>
+<script>
+function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; }
+async function update() {
+  try {
+    var data = await asJson(fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"));
+    $("count").textContent = data.features.length;
+    $("list").replaceChildren.apply($("list"), data.features.slice(0, 15).map(function (quake) {
+      var p = quake.properties;
+      return el("li", {}, el("b", { className: p.mag >= 6 ? "down" : "", textContent: p.mag.toFixed(1) }), el("span", { className: "grow", textContent: p.place || "Unknown place" }), el("span", { className: "small", textContent: ago(p.time) }));
+    }));
+    note("");
+  } catch (error) { note(error.message); }
+}
+update().finally(ready); setInterval(update, 300000);
+</script>

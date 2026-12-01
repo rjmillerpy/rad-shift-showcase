@@ -1,0 +1,25 @@
+<div class="row"><select id="league" class="grow" aria-label="League"></select><button id="refresh">Refresh</button></div>
+<ul id="games"></ul>
+<p class="small">Scores from ESPN's public feed.</p>
+<script>
+var LEAGUES = [["football/nfl", "NFL"], ["basketball/nba", "NBA"], ["baseball/mlb", "MLB"], ["hockey/nhl", "NHL"], ["basketball/wnba", "WNBA"], ["soccer/eng.1", "Premier League"], ["soccer/usa.1", "MLS"]];
+$("league").append.apply($("league"), LEAGUES.map(function (l) { return el("option", { value: l[0], textContent: l[1] }); }));
+function side(game, where) { return game.competitions[0].competitors.find(function (c) { return c.homeAway === where; }); }
+async function show() {
+  try {
+    var data = await asJson(fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + $("league").value + "/scoreboard"));
+    $("games").replaceChildren.apply($("games"), data.events.map(function (game) {
+      var away = side(game, "away"), home = side(game, "home"), started = game.status.type.state !== "pre";
+      var text = [away.team.abbreviation, started ? away.score : "", "at", home.team.abbreviation, started ? home.score : ""].filter(Boolean).join(" ");
+      return el("li", {}, el("span", { className: "grow", textContent: text }), el("span", { className: "small", textContent: game.status.type.shortDetail }));
+    }));
+    note(data.events.length ? "" : "No games right now.");
+  } catch (error) { note(error.message); }
+}
+$("league").addEventListener("change", function () { save("league", $("league").value); show(); });
+$("refresh").addEventListener("click", show);
+load("league", LEAGUES[0][0]).then(function (league) {
+  $("league").value = LEAGUES.some(function (l) { return l[0] === league; }) ? league : LEAGUES[0][0];
+  return show();
+}).finally(ready);
+</script>

@@ -1,0 +1,13 @@
+<form id="ask"><input id="question" style="width:100%" placeholder="Ask a yes or no question" aria-label="Question" maxlength="120">
+<button id="ball" aria-label="Ask" style="display:block;width:150px;height:150px;border-radius:50%;margin:16px auto;border:0;background:radial-gradient(circle at 35% 30%, #8f7bff, #2a1a6b);color:#fff;padding:22px">Ask me</button></form>
+<script>
+var ANSWERS = ["The stars are nodding.", "Absolutely, and wear something nice.", "Yes, but bring snacks.", "Ask your future self.", "My crystal is buffering.", "The cat says no.", "Not today. Maybe Thursday.", "Yes. I would bet a sandwich on it.", "The tea leaves are giggling.", "No, and you knew that.", "It depends on the weather.", "A wise owl winked.", "Only if you dance first.", "The odds just shrugged.", "Yes, with sprinkles.", "I see a firm maybe.", "Nope. Nice try.", "Fortune favours you, slightly.", "Try again after a nap.", "The universe left you on read."];
+var last = -1;
+$("ask").addEventListener("submit", function (event) {
+  event.preventDefault();
+  var pick; do { pick = Math.floor(Math.random() * ANSWERS.length); } while (pick === last);
+  last = pick; $("ball").disabled = true; $("ball").textContent = "…";
+  setTimeout(function () { $("ball").textContent = ANSWERS[pick]; $("ball").disabled = false; }, 700);
+});
+ready();
+</script>

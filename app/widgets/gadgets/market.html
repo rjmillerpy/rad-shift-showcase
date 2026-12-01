@@ -1,0 +1,89 @@
+<div class="row"><select id="asset" class="grow" aria-label="Asset"></select><button id="add">Add</button><button id="refresh">Refresh</button></div>
+<ul id="list"></ul>
+<form class="row" id="own" style="margin-top:10px"><input id="own-name" class="grow" placeholder="Something of yours" aria-label="Name" maxlength="40" required><input id="own-value" type="number" min="0" step="any" placeholder="Value $" aria-label="Value" style="width:100px" required><button>Track</button></form>
+<p class="small">Crypto and tokenized stocks: Powered by CoinGecko. Metals: gold-api.com. Currencies: Frankfurter (ECB, daily). Tokenized stocks trade around the clock and can differ from the exchange price. Not financial advice.</p>
+<script>
+var MAX = 20;
+// [id, name, source, unit]. "coin" ids are CoinGecko's, "metal" ids gold-api's, "fx" ids currency codes.
+var ASSETS = {
+  "Crypto": [["bitcoin", "Bitcoin", "coin"], ["ethereum", "Ethereum", "coin"], ["solana", "Solana", "coin"], ["ripple", "XRP", "coin"], ["dogecoin", "Dogecoin", "coin"], ["cardano", "Cardano", "coin"], ["litecoin", "Litecoin", "coin"], ["chainlink", "Chainlink", "coin"]],
+  "Stocks and indexes (tokenized)": [["apple-xstock", "Apple", "coin"], ["nvidia-xstock", "Nvidia", "coin"], ["tesla-xstock", "Tesla", "coin"], ["alphabet-xstock", "Alphabet", "coin"], ["amazon-xstock", "Amazon", "coin"], ["meta-xstock", "Meta", "coin"], ["coinbase-xstock", "Coinbase", "coin"], ["sp500-xstock", "S&P 500 fund", "coin"], ["nasdaq-xstock", "Nasdaq 100 fund", "coin"]],
+  "Metals": [["XAU", "Gold, per ounce", "metal"], ["XAG", "Silver, per ounce", "metal"], ["XPT", "Platinum, per ounce", "metal"], ["XPD", "Palladium, per ounce", "metal"], ["HG", "Copper, per pound", "metal"]],
+  "Currencies": [["EUR", "Euro", "fx"], ["GBP", "British pound", "fx"], ["JPY", "Japanese yen", "fx"], ["CAD", "Canadian dollar", "fx"], ["AUD", "Australian dollar", "fx"], ["CHF", "Swiss franc", "fx"], ["MXN", "Mexican peso", "fx"]]
+};
+var byId = {};
+Object.keys(ASSETS).forEach(function (group) {
+  var options = ASSETS[group].map(function (a) { byId[a[0]] = { name: a[1], source: a[2] }; return el("option", { value: a[0], textContent: a[1] }); });
+  var node = el("optgroup", { label: group }); node.append.apply(node, options); $("asset").append(node);
+});
+var watch = [], own = [], prices = {};
+
+function money(n) { return "$" + n.toLocaleString(undefined, { maximumFractionDigits: n < 1 ? 5 : 2 }); }
+function change(percent) {
+  if (percent === undefined || percent === null) return "";
+  return el("span", { className: percent < 0 ? "down" : "up", textContent: (percent < 0 ? "" : "+") + percent.toFixed(2) + "%" });
+}
+function remover(list, i, key) {
+  return el("button", { textContent: "×", ariaLabel: "Remove", onclick: function () { list.splice(i, 1); save(key, list); draw(); } });
+}
+function draw() {
+  var rows = watch.map(function (id, i) {
+    var p = prices[id];
+    return el("li", {}, el("span", { className: "grow", textContent: byId[id].name }), p ? money(p.usd) : "…", p ? change(p.change) : "", remover(watch, i, "watch"));
+  }).concat(own.map(function (item, i) {
+    var last = item.values[item.values.length - 1], before = item.values[item.values.length - 2];
+    var input = el("input", { type: "number", min: "0", step: "any", value: last, ariaLabel: item.name + " value", style: "width:100px" });
+    input.addEventListener("change", function () {
+      if (!(input.value >= 0) || input.value === "") return draw();
+      item.values = item.values.concat(Number(input.value)).slice(-30); save("own", own); draw();
+    });
+    return el("li", {}, el("span", { className: "grow", textContent: item.name }), "$", input, before ? change((last - before) / before * 100) : "", remover(own, i, "own"));
+  }));
+  $("list").replaceChildren.apply($("list"), rows);
+}
+function wanted(source) { return watch.filter(function (id) { return byId[id].source === source; }); }
+async function coins() {
+  var ids = wanted("coin"); if (!ids.length) return;
+  var data = await asJson(fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&include_24hr_change=true&ids=" + ids.join(",")));
+  ids.forEach(function (id) { if (data[id]) prices[id] = { usd: data[id].usd, change: data[id].usd_24h_change }; });
+}
+async function metals() {
+  // One at a time, over a second apart: gold-api.com bans several requests a second.
+  for (var id of wanted("metal")) {
+    var data = await asJson(fetch("https://api.gold-api.com/price/" + id));
+    prices[id] = { usd: data.price }; draw();
+    await new Promise(function (done) { setTimeout(done, 1200); });
+  }
+}
+async function currencies() {
+  var ids = wanted("fx"); if (!ids.length) return;
+  var data = await asJson(fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=" + ids.join(",")));
+  ids.forEach(function (id) { if (data.rates[id]) prices[id] = { usd: 1 / data.rates[id] }; });
+}
+var COOLDOWN_MS = 30000;
+async function refresh() {
+  $("refresh").disabled = $("add").disabled = true;
+  var results = await Promise.allSettled([coins(), metals(), currencies()]);
+  var failed = results.filter(function (r) { return r.status === "rejected"; });
+  note(failed.length ? failed[0].reason.message : "Updated " + new Date().toLocaleTimeString());
+  draw();
+  $("add").disabled = false;
+  setTimeout(function () { $("refresh").disabled = false; }, COOLDOWN_MS);
+}
+$("refresh").addEventListener("click", refresh);
+$("add").addEventListener("click", function () {
+  var id = $("asset").value;
+  if (watch.includes(id)) return note("Already on your list.");
+  if (watch.length >= MAX) return note("Your list is full (" + MAX + ").");
+  watch.push(id); save("watch", watch); draw(); refresh();
+});
+$("own").addEventListener("submit", function (event) {
+  event.preventDefault();
+  if (own.length >= MAX) return note("Your list is full (" + MAX + ").");
+  own.push({ name: $("own-name").value.trim(), values: [Number($("own-value").value)] });
+  $("own").reset(); save("own", own); draw();
+});
+Promise.all([load("watch", ["bitcoin", "ethereum", "sp500-xstock", "XAU", "EUR"]), load("own", [])]).then(function (saved) {
+  watch = saved[0].filter(function (id) { return byId[id]; }); own = saved[1]; draw(); ready(); refresh();
+});
+</script>

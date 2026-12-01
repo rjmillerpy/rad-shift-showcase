@@ -1,0 +1,34 @@
+<p id="mode">Focus</p>
+<p class="big" id="time">25:00</p>
+<div class="row"><button id="go">Start</button><button id="reset">Reset</button></div>
+<p>Finished today: <b id="count">0</b></p>
+<script>
+var MINUTES = { Focus: 25, Break: 5 };
+var mode = "Focus", left = MINUTES.Focus * 60, endsAt = null, timer = null, done = { day: today(), count: 0 };
+function draw() {
+  $("mode").textContent = mode;
+  $("time").textContent = String(Math.floor(left / 60)).padStart(2, "0") + ":" + String(left % 60).padStart(2, "0");
+  $("go").textContent = timer ? "Pause" : "Start";
+  $("count").textContent = done.day === today() ? done.count : 0;
+}
+function stop() { clearInterval(timer); timer = null; }
+// From the clock, not by counting ticks: browsers slow timers in background tabs.
+function tick() {
+  left = Math.max(0, Math.round((endsAt - Date.now()) / 1000));
+  if (left === 0) {
+    stop();
+    if (mode === "Focus") {
+      done = { day: today(), count: (done.day === today() ? done.count : 0) + 1 };
+      save("done", done); note("Nice work. Take a break.");
+    } else note("Break's over.");
+    mode = mode === "Focus" ? "Break" : "Focus"; left = MINUTES[mode] * 60;
+  }
+  draw();
+}
+$("go").addEventListener("click", function () {
+  if (timer) stop(); else { endsAt = Date.now() + left * 1000; timer = setInterval(tick, 500); note(""); }
+  draw();
+});
+$("reset").addEventListener("click", function () { stop(); mode = "Focus"; left = MINUTES.Focus * 60; draw(); });
+load("done", done).then(function (saved) { done = saved; draw(); ready(); });
+</script>

@@ -1,0 +1,27 @@
+<div class="row" id="palette"></div>
+<canvas id="pad" width="256" height="256" style="display:block;margin:0 auto;border:1px solid #b9b9c8;touch-action:none;cursor:crosshair" aria-label="Drawing pad"></canvas>
+<div class="row" style="margin-top:8px"><button id="clear">Clear</button></div>
+<script>
+var N = 16, SIZE = 256 / N, ctx = $("pad").getContext("2d"), color = 1, drawing = false;
+var COLORS = ["#ffffff", "#1d1d27", "#e03131", "#f08c00", "#ffd43b", "#2f9e44", "#1c7ed6", "#9c36b5", "#f783ac", "#8d5524"];
+// One digit per pixel: its place in COLORS.
+var art = "0".repeat(N * N);
+COLORS.forEach(function (hex, i) {
+  $("palette").append(el("button", { ariaLabel: "Colour " + (i + 1), style: "width:24px;height:24px;padding:0;background:" + hex, onclick: function () { color = i; draw(); } }));
+});
+function draw() {
+  for (var i = 0; i < N * N; i++) { ctx.fillStyle = COLORS[art[i]]; ctx.fillRect(i % N * SIZE, Math.floor(i / N) * SIZE, SIZE - 0.5, SIZE - 0.5); }
+  Array.from($("palette").children).forEach(function (b, i) { b.style.outline = i === color ? "3px solid #7950f2" : "none"; });
+}
+function paint(event) {
+  var box = $("pad").getBoundingClientRect();
+  var x = Math.floor((event.clientX - box.left) / box.width * N), y = Math.floor((event.clientY - box.top) / box.height * N);
+  if (x < 0 || y < 0 || x >= N || y >= N) return;
+  var i = y * N + x; art = art.slice(0, i) + color + art.slice(i + 1); draw();
+}
+$("pad").addEventListener("pointerdown", function (event) { drawing = true; paint(event); });
+$("pad").addEventListener("pointermove", function (event) { if (drawing) paint(event); });
+window.addEventListener("pointerup", function () { if (drawing) { drawing = false; save("art", art); } });
+$("clear").addEventListener("click", function () { art = "0".repeat(N * N); save("art", art); draw(); });
+load("art", art).then(function (saved) { art = saved; draw(); ready(); });
+</script>

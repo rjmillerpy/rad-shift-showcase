@@ -260,3 +260,30 @@ class TestObfuscationDetection:
         issues = check_obfuscation(code)
         rules = [i["rule"] for i in issues]
         assert "obfuscated_char_density" not in rules
+
+
+class TestAllowedDataHosts:
+    @pytest.mark.parametrize(
+        "url",
+        ["https://api.coingecko.com/api/v3/ping", "http://localhost:3000/x", "http://127.0.0.1/x"],
+    )
+    def test_reviewed_hosts_arent_flagged(self, url):
+        assert scan_widget_code(f'fetch("{url}")')["issues"] == []
+
+    @pytest.mark.parametrize(
+        "call",
+        [
+            'fetch("https://example.com/")',
+            'fetch("https://api.coingecko.com.evil.com/")',
+            'fetch("https://api.coingecko.com@evil.com/")',
+            'fetch("https://api.coingecko.com:x@evil.com/")',
+            'fetch("https://api.coingecko.com" + ".evil.com/")',
+            'fetch("https://apixcoingecko.com/")',
+            'fetch("https://localhost.evil.com/")',  # allowed until 2026-12-01
+            'fetch("https://localhost:80@evil.com/")',
+            'fetch("https://127.0.0.1.evil.com/")',
+        ],
+    )
+    def test_lookalikes_are(self, call):
+        rules = [issue["rule"] for issue in scan_widget_code(call)["issues"]]
+        assert rules == ["fetch_external"]

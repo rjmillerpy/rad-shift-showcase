@@ -1,0 +1,49 @@
+<div id="grid" style="display:grid;grid-template-columns:auto repeat(16, 1fr);gap:3px;align-items:center"></div>
+<div class="row" style="margin-top:10px"><button id="play">Play</button><label>Tempo <input id="tempo" type="range" min="60" max="180" value="110"></label><button id="clear">Clear</button></div>
+<script>
+var TRACKS = ["Kick", "Snare", "Hat", "Bell"], STEPS = 16, audio = null, step = 0, timer = null;
+var beat = { tempo: 110, on: ["1000100010001000", "0000100000001000", "1010101010101010", "0000000000000010"] };
+var cells = TRACKS.map(function (name, t) {
+  $("grid").append(el("span", { className: "small", textContent: name }));
+  return Array.from({ length: STEPS }, function (_, s) {
+    var cell = el("button", { ariaLabel: name + " step " + (s + 1), style: "padding:0;height:26px;min-width:0", onclick: function () {
+      var row = beat.on[t]; beat.on[t] = row.slice(0, s) + (row[s] === "1" ? "0" : "1") + row.slice(s + 1); save("beat", beat); draw();
+    } });
+    $("grid").append(cell); return cell;
+  });
+});
+function draw() {
+  cells.forEach(function (row, t) { row.forEach(function (cell, s) {
+    var on = beat.on[t][s] === "1";
+    cell.setAttribute("aria-pressed", on);
+    cell.style.background = on ? "#7950f2" : s % 4 === 0 ? "#e4e4ef" : "#f3f3f8";
+    cell.style.outline = timer && s === step ? "2px solid #fab005" : "none";
+  }); });
+  $("play").textContent = timer ? "Stop" : "Play"; $("tempo").value = beat.tempo;
+}
+function tone(type, from, to, length, level) {
+  var osc = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
+  osc.type = type; osc.frequency.setValueAtTime(from, now); osc.frequency.exponentialRampToValueAtTime(to, now + length);
+  gain.gain.setValueAtTime(level, now); gain.gain.exponentialRampToValueAtTime(0.001, now + length);
+  osc.connect(gain).connect(audio.destination); osc.start(now); osc.stop(now + length);
+}
+function noise(length, level) {
+  var buffer = audio.createBuffer(1, audio.sampleRate * length, audio.sampleRate), data = buffer.getChannelData(0);
+  for (var i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) * level;
+  var source = audio.createBufferSource(); source.buffer = buffer; source.connect(audio.destination); source.start();
+}
+var SOUNDS = [function () { tone("sine", 150, 45, 0.25, 0.8); }, function () { noise(0.16, 0.4); tone("triangle", 200, 120, 0.1, 0.3); }, function () { noise(0.04, 0.2); }, function () { tone("sine", 880, 878, 0.4, 0.25); }];
+function tick() {
+  TRACKS.forEach(function (_, t) { if (beat.on[t][step] === "1") SOUNDS[t](); });
+  draw(); step = (step + 1) % STEPS;
+}
+function start() { timer = setInterval(tick, 60000 / beat.tempo / 4); }
+function stop() { clearInterval(timer); timer = null; }
+$("play").addEventListener("click", function () {
+  if (timer) { stop(); draw(); return; }
+  audio = audio || new AudioContext(); audio.resume(); step = 0; start(); draw();
+});
+$("tempo").addEventListener("change", function () { beat.tempo = Number($("tempo").value); save("beat", beat); if (timer) { stop(); start(); } });
+$("clear").addEventListener("click", function () { beat.on = TRACKS.map(function () { return "0".repeat(STEPS); }); save("beat", beat); draw(); });
+load("beat", beat).then(function (saved) { beat = saved; draw(); ready(); });
+</script>

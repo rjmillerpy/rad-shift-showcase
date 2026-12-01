@@ -1,0 +1,22 @@
+<div class="row"><input id="amount" type="number" min="0" step="any" value="100" aria-label="Amount" style="width:110px"><select id="from" aria-label="From"></select><button id="swap" aria-label="Swap">⇄</button><select id="to" aria-label="To"></select></div>
+<p class="big" id="result"></p>
+<p class="small">Exchange rates: Frankfurter (frankfurter.dev), updated on working days.</p>
+<script>
+var rates = {};
+function convert() {
+  var value = Number($("amount").value) * rates[$("to").value] / rates[$("from").value];
+  $("result").textContent = value.toLocaleString(undefined, { maximumFractionDigits: 2 }) + " " + $("to").value;
+}
+["from", "to"].forEach(function (id) { $(id).addEventListener("change", function () { save("pair", [$("from").value, $("to").value]); convert(); }); });
+$("amount").addEventListener("input", convert);
+$("swap").addEventListener("click", function () {
+  var from = $("from").value; $("from").value = $("to").value; $("to").value = from;
+  save("pair", [$("from").value, $("to").value]); convert();
+});
+Promise.all([asJson(fetch("https://api.frankfurter.dev/v1/latest?base=USD")), load("pair", ["USD", "EUR"])]).then(function (got) {
+  rates = Object.assign({ USD: 1 }, got[0].rates);
+  Object.keys(rates).sort().forEach(function (code) { ["from", "to"].forEach(function (id) { $(id).append(el("option", { value: code, textContent: code })); }); });
+  $("from").value = rates[got[1][0]] ? got[1][0] : "USD"; $("to").value = rates[got[1][1]] ? got[1][1] : "EUR";
+  note("Rates from " + got[0].date); convert();
+}).catch(function (error) { note(error.message); }).finally(ready);
+</script>

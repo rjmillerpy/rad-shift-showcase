@@ -1,0 +1,40 @@
+<canvas id="pet" width="200" height="140" style="display:block;margin:0 auto;background:#e8f6ef;border-radius:12px"></canvas>
+<p style="text-align:center"><b id="name"></b> <span id="mood"></span></p>
+<ul id="needs"></ul>
+<div class="row" style="justify-content:center"><button data-act="food">Feed</button><button data-act="fun">Play</button><button data-act="rest">Nap</button></div>
+<form class="row" id="rename"><input id="new-name" class="grow" placeholder="Rename" aria-label="New name" maxlength="16" required><button>Save</button></form>
+<script>
+// Needs fall with real time, but never to zero: your pet misses you, it doesn't die.
+var LABELS = { food: "Full", fun: "Happy", rest: "Rested" }, HOURS = { food: 10, fun: 8, rest: 14 }, LOWEST = 5;
+var pet = { name: "Mossy", food: 80, fun: 80, rest: 80, seen: Date.now() }, hop = 0;
+function age() {
+  var hours = Math.max(0, Date.now() - pet.seen) / 3600000; pet.seen = Date.now();
+  Object.keys(HOURS).forEach(function (n) { pet[n] = Math.max(LOWEST, pet[n] - 100 * hours / HOURS[n]); });
+}
+function lowest() { return Math.min(pet.food, pet.fun, pet.rest); }
+function draw() {
+  var low = lowest(), ctx = $("pet").getContext("2d"), y = 88 - hop;
+  $("name").textContent = pet.name;
+  $("mood").textContent = low > 60 ? "is delighted" : low > 30 ? "is fine" : pet.food === low ? "is hungry" : pet.fun === low ? "is bored" : "is sleepy";
+  $("needs").replaceChildren.apply($("needs"), Object.keys(LABELS).map(function (n) {
+    return el("li", {}, el("span", { className: "grow", textContent: LABELS[n] }), el("progress", { max: 100, value: pet[n], ariaLabel: LABELS[n] }));
+  }));
+  ctx.clearRect(0, 0, 200, 140);
+  ctx.fillStyle = "#5fb58a"; ctx.beginPath(); ctx.ellipse(100, y, 46, 38, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(76, y - 38, 8, 18, -0.4, 0, 7); ctx.ellipse(124, y - 38, 8, 18, 0.4, 0, 7); ctx.fill();
+  ctx.fillStyle = "#1d3a2c";
+  [84, 116].forEach(function (x) { ctx.beginPath(); ctx.ellipse(x, y - 6, 5, pet.rest < 30 ? 1.5 : 6, 0, 0, 7); ctx.fill(); });
+  ctx.strokeStyle = "#1d3a2c"; ctx.lineWidth = 3; ctx.beginPath();
+  if (low > 30) ctx.arc(100, y + 6, 12, 0.2, Math.PI - 0.2); else ctx.arc(100, y + 22, 12, Math.PI + 0.3, -0.3);
+  ctx.stroke();
+}
+document.querySelectorAll("[data-act]").forEach(function (button) {
+  button.addEventListener("click", function () {
+    age(); pet[button.dataset.act] = Math.min(100, pet[button.dataset.act] + 25);
+    if (button.dataset.act === "fun") pet.rest = Math.max(LOWEST, pet.rest - 5);
+    save("pet", pet); hop = 14; draw(); setTimeout(function () { hop = 0; draw(); }, 180);
+  });
+});
+$("rename").addEventListener("submit", function (event) { event.preventDefault(); pet.name = $("new-name").value.trim() || pet.name; $("rename").reset(); save("pet", pet); draw(); });
+load("pet", pet).then(function (saved) { pet = saved; age(); draw(); setInterval(function () { age(); draw(); }, 60000); ready(); });
+</script>

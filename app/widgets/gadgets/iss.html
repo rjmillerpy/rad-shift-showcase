@@ -1,0 +1,26 @@
+<canvas id="map" width="360" height="180" style="width:100%;background:#0d1b2a;border-radius:8px"></canvas>
+<p><b id="where">Finding the station…</b></p>
+<p class="small" id="speed"></p>
+<p class="small">Position: wheretheiss.at</p>
+<script>
+var ctx = $("map").getContext("2d"), trail = [];
+function draw() {
+  ctx.clearRect(0, 0, 360, 180); ctx.strokeStyle = "#26415e";
+  for (var lon = 0; lon <= 360; lon += 30) { ctx.beginPath(); ctx.moveTo(lon, 0); ctx.lineTo(lon, 180); ctx.stroke(); }
+  for (var lat = 0; lat <= 180; lat += 30) { ctx.beginPath(); ctx.moveTo(0, lat); ctx.lineTo(360, lat); ctx.stroke(); }
+  trail.forEach(function (p, i) {
+    var last = i === trail.length - 1;
+    ctx.fillStyle = last ? "#ffd166" : "#7a6a3a"; ctx.beginPath(); ctx.arc(p[0] + 180, 90 - p[1], last ? 5 : 2, 0, 7); ctx.fill();
+  });
+}
+async function update() {
+  try {
+    var iss = await asJson(fetch("https://api.wheretheiss.at/v1/satellites/25544"));
+    trail = trail.concat([[iss.longitude, iss.latitude]]).slice(-120); draw();
+    $("where").textContent = Math.abs(iss.latitude).toFixed(1) + "°" + (iss.latitude < 0 ? "S" : "N") + ", " + Math.abs(iss.longitude).toFixed(1) + "°" + (iss.longitude < 0 ? "W" : "E");
+    $("speed").textContent = Math.round(iss.altitude) + " km up, at " + Math.round(iss.velocity).toLocaleString() + " km/h, in " + (iss.visibility === "daylight" ? "daylight" : "darkness");
+    note("");
+  } catch (error) { note(error.message); }
+}
+draw(); update().finally(ready); setInterval(update, 10000);
+</script>

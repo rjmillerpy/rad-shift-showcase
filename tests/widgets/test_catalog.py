@@ -15,7 +15,7 @@ def _widget(db, title="Word of the Day"):
 
 def test_the_widgets_are_in_the_store_and_render(client, db_session):
     assert publish_catalog(db_session) == len(CATALOG)
-    listed = client.get("/widgets").json()["widgets"]
+    listed = client.get("/widgets", params={"limit": 100}).json()["widgets"]
     assert {w["title"] for w in listed} == {e["title"] for e in CATALOG}
     page = client.get(f"/widgets/{listed[0]['id']}/render")
     assert page.status_code == 200 and "data-ready" in page.text

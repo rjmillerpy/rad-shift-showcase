@@ -15,6 +15,24 @@ import re
 
 logger = logging.getLogger(__name__)
 
+# Public, read-only data sources a widget may fetch without losing points. Reviewed by
+# hand: none of them shows what it was sent to anyone else. Add a host only if that holds.
+DATA_HOSTS = (
+    "api.open-meteo.com",
+    "geocoding-api.open-meteo.com",
+    "api.coingecko.com",
+    "api.gold-api.com",
+    "api.frankfurter.dev",
+    "site.web.api.espn.com",
+    "earthquake.usgs.gov",
+    "api.wheretheiss.at",
+)
+# The host must be followed by "/" inside the same string: that rules out lookalikes
+# ("localhost.evil.com"), logins ("host:x@evil.com") and joins ("https://host" + ".evil.com").
+_ALLOWED_FETCH = (
+    r"(?:localhost|127\.0\.0\.1)(?::\d+)?/|(?:" + "|".join(map(re.escape, DATA_HOSTS)) + ")/"
+)
+
 # Each rule: (name, description, regex_pattern, severity: "critical"|"high"|"medium"|"low")
 SCAN_RULES: list[tuple[str, str, str, str]] = [
     # Critical - immediate rejection
@@ -32,7 +50,7 @@ SCAN_RULES: list[tuple[str, str, str, str]] = [
     (
         "fetch_external",
         "Fetching from unknown external domains",
-        r"fetch\s*\(\s*['\"]https?://(?!localhost|127\.0\.0\.1)",
+        rf"fetch\s*\(\s*['\"]https?://(?!{_ALLOWED_FETCH})",
         "high",
     ),
     (

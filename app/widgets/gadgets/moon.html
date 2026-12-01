@@ -1,0 +1,21 @@
+<canvas id="moon" width="160" height="160" style="display:block;margin:0 auto;background:#101426;border-radius:12px"></canvas>
+<p class="big" id="name" style="text-align:center;font-size:22px;margin:10px 0 4px"></p>
+<p style="text-align:center" id="detail"></p>
+<script>
+var MONTH = 29.530588853, NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
+var NAMES = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+var age = ((Date.now() - NEW_MOON) / 86400000) % MONTH, phase = age / MONTH;
+var lit = (1 - Math.cos(2 * Math.PI * phase)) / 2;
+$("name").textContent = NAMES[Math.round(phase * 8) % 8];
+var toFull = (MONTH * 1.5 - age) % MONTH;
+$("detail").textContent = Math.round(lit * 100) + "% lit. Next full moon in about " + Math.round(toFull) + " days.";
+var ctx = $("moon").getContext("2d"), R = 64, side = phase < 0.5 ? 1 : -1;
+ctx.translate(80, 80); ctx.fillStyle = "#2b3150"; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
+ctx.fillStyle = "#f4efd8";
+for (var y = -R; y <= R; y++) {
+  var half = Math.sqrt(R * R - y * y), edge = half * Math.cos(2 * Math.PI * phase);
+  var from = side > 0 ? edge : -half, to = side > 0 ? half : -edge;
+  ctx.fillRect(from, y, to - from, 1.2);
+}
+ready();
+</script>

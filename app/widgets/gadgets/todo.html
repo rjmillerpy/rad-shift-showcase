@@ -1,0 +1,23 @@
+<form class="row" id="add"><input id="text" class="grow" placeholder="Add something to do" aria-label="New item" maxlength="120" required><button>Add</button></form>
+<ul id="list"></ul>
+<p class="small"><span id="left">0</span> left <button id="clear">Clear finished</button></p>
+<script>
+var items = [];
+function changed() { save("items", items); draw(); }
+function draw() {
+  $("list").replaceChildren.apply($("list"), items.map(function (item) {
+    var box = el("input", { type: "checkbox", checked: item.done, ariaLabel: item.text, onchange: function () { item.done = box.checked; changed(); } });
+    var text = el("span", { className: "grow", textContent: item.text });
+    if (item.done) text.style.textDecoration = "line-through";
+    return el("li", {}, box, text);
+  }));
+  $("left").textContent = items.filter(function (item) { return !item.done; }).length;
+}
+$("add").addEventListener("submit", function (event) {
+  event.preventDefault();
+  if (items.length >= 50) return note("Your list is full (50). Clear some finished ones.");
+  items.push({ text: $("text").value.trim(), done: false }); $("add").reset(); changed();
+});
+$("clear").addEventListener("click", function () { items = items.filter(function (item) { return !item.done; }); changed(); });
+load("items", []).then(function (saved) { items = saved; draw(); ready(); });
+</script>

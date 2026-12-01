@@ -1,0 +1,35 @@
+<form class="row" id="find"><input id="city" class="grow" placeholder="City" aria-label="City" required><button>Find</button></form>
+<p class="big" id="now"></p>
+<p id="place"></p>
+<ul id="days"></ul>
+<p class="small">Weather data by Open-Meteo.com (CC BY 4.0)</p>
+<script>
+var SKIES = [[0, "Clear"], [3, "Partly cloudy"], [48, "Fog"], [57, "Drizzle"], [67, "Rain"], [77, "Snow"], [82, "Showers"], [86, "Snow showers"], [99, "Thunderstorm"]];
+function sky(code) { return (SKIES.find(function (s) { return code <= s[0]; }) || [0, "Unknown"])[1]; }
+
+async function show(place) {
+  var data = await asJson(fetch("https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=5&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&latitude=" + place.latitude + "&longitude=" + place.longitude));
+  $("now").textContent = Math.round(data.current.temperature_2m) + "°C " + sky(data.current.weather_code);
+  $("place").textContent = place.name;
+  $("days").replaceChildren.apply($("days"), data.daily.time.map(function (day, i) {
+    var name = new Date(day + "T12:00").toLocaleDateString(undefined, { weekday: "short" });
+    return el("li", {}, el("b", { textContent: name }), el("span", { className: "grow", textContent: sky(data.daily.weather_code[i]) }),
+      Math.round(data.daily.temperature_2m_min[i]) + "° to " + Math.round(data.daily.temperature_2m_max[i]) + "°");
+  }));
+  note("");
+}
+
+$("find").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  try {
+    var found = await asJson(fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent($("city").value)));
+    if (!found.results) return note("No city by that name.");
+    var r = found.results[0];
+    var place = { name: [r.name, r.country].filter(Boolean).join(", "), latitude: r.latitude, longitude: r.longitude };
+    await show(place);
+    save("place", place);
+  } catch (error) { note(error.message); }
+});
+
+load("place", { name: "London, United Kingdom", latitude: 51.5, longitude: -0.12 }).then(show).catch(function (error) { note(error.message); }).finally(ready);
+</script>
