@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 # Template definitions (metadata + code references)
 # ---------------------------------------------------------------------------
 
+# "language" is what the starter code is (it picks the runtime in compiler.py),
+# not what it demonstrates: a whole HTML page is "html" even when it shows off Python.
 BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "Simple Game",
@@ -42,7 +44,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "API Connector",
         "category": "api_connector",
-        "language": "javascript",
+        "language": "html",
         "description": "Fetch and display data from a public API with loading states and error handling.",
         "icon_emoji": "\U0001f310",
         "starter_code": API_CODE,
@@ -51,7 +53,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "Lambda Function (Python)",
         "category": "lambda",
-        "language": "python",
+        "language": "html",
         "description": "Serverless-style function with input/output processing.",
         "icon_emoji": "\u26a1",
         "starter_code": LAMBDA_CODE_PY,
@@ -60,7 +62,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "Lambda Function (Node.js)",
         "category": "lambda",
-        "language": "nodejs",
+        "language": "html",
         "description": "Node.js-style Lambda handler with event/context pattern.",
         "icon_emoji": "\u26a1",
         "starter_code": LAMBDA_CODE_NODE,
@@ -69,7 +71,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "Database Explorer",
         "category": "db_connector",
-        "language": "sql",
+        "language": "html",
         "description": "Query and visualize database results with a SQL-like interface.",
         "icon_emoji": "\U0001f5c4\ufe0f",
         "starter_code": DB_CONNECTOR_CODE,
@@ -78,7 +80,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "Data Visualization",
         "category": "visualization",
-        "language": "javascript",
+        "language": "html",
         "description": "Canvas-based bar and line charts with animated transitions.",
         "icon_emoji": "\U0001f4ca",
         "starter_code": VIZ_CODE,
@@ -105,7 +107,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "Display Modifier",
         "category": "display_modifier",
-        "language": "javascript",
+        "language": "html",
         "description": "Renders Twitter/Reddit/YouTube links as rich preview cards.",
         "icon_emoji": "\U0001f3a8",
         "starter_code": DISPLAY_MOD_CODE,
@@ -123,7 +125,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "C/C++ Calculator (WASM)",
         "category": "tool",
-        "language": "c",
+        "language": "html",
         "description": "Simulated C-compiled WASM calculator with arithmetic operations.",
         "icon_emoji": "\u2699\ufe0f",
         "starter_code": C_WASM_CODE,
@@ -132,7 +134,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "Ruby Interactive Console",
         "category": "tool",
-        "language": "ruby",
+        "language": "html",
         "description": "Interactive Ruby-style REPL with string methods, math, and output.",
         "icon_emoji": "\U0001f48e",
         "starter_code": RUBY_CODE,
@@ -141,7 +143,7 @@ BUILTIN_TEMPLATES: list[dict] = [
     {
         "name": "PHP Form Processor",
         "category": "tool",
-        "language": "php",
+        "language": "html",
         "description": "Form submission handler simulating PHP $_POST processing.",
         "icon_emoji": "\U0001f418",
         "starter_code": PHP_CODE,

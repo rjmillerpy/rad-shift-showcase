@@ -106,6 +106,7 @@ def jdbc_driver(cache_dir: Path = DRIVER_CACHE_DIR, url: str = JDBC_DRIVER_URL,
     if not jar.exists():
         cache_dir.mkdir(parents=True, exist_ok=True)
         partial = jar.with_suffix(".part")
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected - a pinned https URL, and the file is checked against a SHA-256 below
         with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:  # nosec B310 - fixed https URL
             partial.write_bytes(response.read())
         partial.rename(jar)

@@ -25,10 +25,12 @@
         reject(new Error("radshift.storage: no answer from the page"));
       }, TIMEOUT_MS);
       pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration - only RadShift pages may embed a widget (frame-ancestors, views.py)
       window.parent.postMessage({ type: REQUEST, id: id, op: op, key: key, value: value }, "*");
     });
   }
 
+  // nosemgrep: javascript.browser.security.insufficient-postmessage-origin-validation.insufficient-postmessage-origin-validation - only the parent window is answered (event.source), and only RadShift may be it
   window.addEventListener("message", function (event) {
     var message = event.data;
     if (event.source !== window.parent || !message || message.type !== RESULT) return;

@@ -1,6 +1,9 @@
 """Tests for app/widgets/templates.py — builtin template seeding."""
 
+import pytest
+
 from app.widgets.models import WidgetTemplate
+from app.widgets.security import scan_widget_code
 from app.widgets.templates import BUILTIN_TEMPLATES, seed_templates
 
 
@@ -27,3 +30,16 @@ class TestSeedTemplates:
         assert first == len(BUILTIN_TEMPLATES)
         assert second == 0
         assert db_session.query(WidgetTemplate).count() == len(BUILTIN_TEMPLATES)
+
+
+@pytest.mark.parametrize("template", BUILTIN_TEMPLATES, ids=lambda t: t["name"])
+class TestEveryStarterWorksAsPublished:
+    """Regression: most starters were HTML pages labelled as other languages, so
+    publishing one ran "<!DOCTYPE html>" as JavaScript, C, SQL..."""
+
+    def test_a_page_of_html_is_labelled_html(self, template):
+        is_markup = template["starter_code"].lstrip().startswith("<")
+        assert (template["language"] == "html") == is_markup
+
+    def test_it_passes_the_security_scan_unchanged(self, template):
+        assert scan_widget_code(template["starter_code"], template["starter_css"])["passed"]

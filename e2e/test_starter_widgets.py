@@ -64,3 +64,24 @@ def test_the_state_store_survives_a_reload(
     widget = page.frame_locator(f"iframe[title='{title}']")
     expect(widget.locator("#status")).to_have_text("restored")
     expect(widget.locator("#count")).to_have_text("2")
+
+
+def test_a_starter_made_on_the_create_page_works_once_published(
+    page: Page, verified_user: dict
+) -> None:
+    """Regression: the page saved its HTML as "javascript", so it broke when published."""
+    title = f"Made in the editor {uuid.uuid4().hex[:6]}"
+    _sign_in(page, verified_user["access_token"])
+    page.goto("/widgets/create")
+    page.get_by_role("button", name="State Store (Redux-style)").click()
+    page.get_by_placeholder("Widget title...").fill(title)
+    page.get_by_role("button", name="Save Draft").click()
+    page.wait_for_url("**/widgets/*[0-9]")
+    approve_widget(int(page.url.rstrip("/").rsplit("/", 1)[1]))
+
+    page.reload()
+
+    widget = page.frame_locator(f"iframe[title='{title}']")
+    expect(widget.locator("body")).to_have_attribute("data-ready", "yes")
+    widget.get_by_role("button", name="+1").click()
+    expect(widget.locator("#count")).to_have_text("1")

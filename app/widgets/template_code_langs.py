@@ -1,13 +1,7 @@
 """Language-showcase widget starter templates (React, C/WASM, Ruby, PHP)."""
 
-REACT_CODE = """<!DOCTYPE html><html><head><meta charset="UTF-8"><title>React Widget</title>
-<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-<style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:system-ui,sans-serif;background:#f0f2f5}
-#root{max-width:460px;margin:0 auto;padding:20px}</style></head><body><div id="root"></div>
-<script type="text/babel">
-const{useState,useCallback,useMemo}=React;
+# JSX only: the React runtime (compiler_framework.py) loads React and mounts the export.
+REACT_CODE = """const{useState,useCallback,useMemo}=React;
 function TaskApp(){
   const[tasks,setTasks]=useState([{id:1,text:'Build a widget',done:true},{id:2,text:'Submit for review',done:false},{id:3,text:'Share with community',done:false}]);
   const[input,setInput]=useState('');const[filter,setFilter]=useState('all');
@@ -16,7 +10,7 @@ function TaskApp(){
   const remove=useCallback(id=>{setTasks(p=>p.filter(t=>t.id!==id))},[]);
   const filtered=useMemo(()=>{if(filter==='active')return tasks.filter(t=>!t.done);if(filter==='done')return tasks.filter(t=>t.done);return tasks},[tasks,filter]);
   const st=useMemo(()=>({total:tasks.length,done:tasks.filter(t=>t.done).length,active:tasks.filter(t=>!t.done).length}),[tasks]);
-  const S={box:{background:'#fff',borderRadius:12,padding:20,boxShadow:'0 1px 6px rgba(0,0,0,.06)'},
+  const S={box:{fontFamily:'system-ui,sans-serif',maxWidth:460,margin:'20px auto',background:'#fff',borderRadius:12,padding:20,boxShadow:'0 1px 6px rgba(0,0,0,.06)'},
     title:{fontSize:22,marginBottom:16,textAlign:'center',color:'#222'},
     row:{display:'flex',gap:8,marginBottom:14},inp:{flex:1,padding:'10px 12px',border:'1px solid #ddd',borderRadius:8,fontSize:14,outline:'none'},
     btn:{padding:'10px 18px',background:'#4361ee',color:'#fff',border:'none',borderRadius:8,cursor:'pointer',fontSize:14,fontWeight:600},
@@ -38,8 +32,8 @@ function TaskApp(){
       <span style={{...S.txt,...(t.done?S.dn:{})}}>{t.text}</span></label>
       <button style={S.rm} onClick={()=>remove(t.id)}>&times;</button></li>))}
       {filtered.length===0&&<li style={S.empty}>No tasks here.</li>}</ul></div>)}
-ReactDOM.createRoot(document.getElementById('root')).render(<TaskApp/>);
-</script></body></html>"""
+module.exports = TaskApp;
+"""
 
 C_WASM_CODE = """<!DOCTYPE html><html><head><meta charset="UTF-8"><title>C/C++ Calculator (WASM Concept)</title>
 <style>*{margin:0;padding:0;box-sizing:border-box}body{font-family:monospace;background:#1e1e1e;color:#d4d4d4;padding:16px}
