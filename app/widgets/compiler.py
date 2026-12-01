@@ -2,8 +2,7 @@
 Compile widget source code into executable HTML by wrapping it with the
 appropriate browser-based interpreter runtime.
 
-This is the backend equivalent of the frontend ``wrapCodeForBrowser()``
-in ``src/lib/widgetRuntimes.ts``.  It produces a complete HTML document
+It produces a complete HTML document
 that can be served as ``html_output`` or used with the ``/render`` endpoint.
 
 The per-language builders now live in ``compiler_native``, ``compiler_interpreted``,

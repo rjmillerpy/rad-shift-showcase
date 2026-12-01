@@ -2,7 +2,7 @@
 
 import logging
 import time
-from typing import Any
+from typing import Any, cast
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -64,7 +64,7 @@ def create_source(
     platform: str = PLATFORM_WEB,
     platform_config: dict | None = None,
 ) -> GeneratorSource:
-    _validate_platform_at_create(platform, platform_config)
+    _validate_platform_config(platform, platform_config)
     source = GeneratorSource(
         name=name,
         site_url=site_url,
@@ -80,7 +80,7 @@ def create_source(
     return source
 
 
-def _validate_platform_at_create(platform: str, platform_config: dict | None) -> None:
+def _validate_platform_config(platform: str, platform_config: dict | None) -> None:
     """Ensure the platform is known and its config validates before persisting."""
     if platform == PLATFORM_WEB:
         web_scraper()
@@ -115,6 +115,11 @@ def update_source(
     source = get_source(source_id, db)
     if body.platform is not None and not is_platform_supported(body.platform):
         raise HTTPException(status_code=422, detail=f"Unsupported platform '{body.platform}'")
+    if body.platform is not None or body.platform_config is not None:
+        # As at creation: otherwise a blank feed URL saves, and fails at the next run.
+        platform = source.platform if body.platform is None else body.platform
+        config = source.platform_config if body.platform_config is None else body.platform_config
+        _validate_platform_config(str(platform), cast(dict | None, config))
     updates = body.model_dump(exclude_none=True)
     for key, value in updates.items():
         if key not in _UPDATE_ALLOWED_FIELDS:

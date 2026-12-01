@@ -132,6 +132,25 @@ class TestSourcesCRUD:
         assert data["name"] == "Updated Name"
         assert data["is_active"] is False
 
+    def test_update_changes_an_rss_sources_feed_url(self, client, admin_header, source):
+        config = {"feed_url": "https://new.example/feed.xml"}
+        url = f"/generators/sources/{source['id']}"
+        resp = client.put(url, json={"platform_config": config}, headers=admin_header)
+        assert resp.json()["source"]["platform_config"] == config
+
+    @pytest.mark.parametrize("feed_url", ["", "ftp://example.com/feed"])
+    def test_update_refuses_a_config_its_platform_rejects(
+        self, client, admin_header, source, feed_url
+    ):
+        """Regression: only creation checked it, so a bad edit failed at the next run."""
+        url = f"/generators/sources/{source['id']}"
+        resp = client.put(
+            url, json={"platform_config": {"feed_url": feed_url}}, headers=admin_header
+        )
+        assert resp.status_code == 422
+        kept = client.get(url, headers=admin_header).json()["source"]["platform_config"]
+        assert kept == source["platform_config"]
+
     def test_delete_source(self, client, admin_header, source):
         resp = client.delete(f"/generators/sources/{source['id']}", headers=admin_header)
         assert resp.status_code == 200
