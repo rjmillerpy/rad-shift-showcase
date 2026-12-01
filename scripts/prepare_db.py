@@ -12,6 +12,8 @@ Run by docker-entrypoint.sh on every container start:
 * Tables exist but Alembic has never run (created by `create_all` alone):
   fill in any missing tables and stamp head, with a warning.
 
+Then it publishes RadShift's own widgets to the store (app/widgets/catalog.py).
+
 Several copies can start at once (Kubernetes rolls out API replicas in
 parallel, deploy/helm/), so the work runs under a PostgreSQL advisory lock:
 the first one migrates, the others wait and then find nothing to do. Two
@@ -21,6 +23,7 @@ CREATE TABLE.
 
 import os
 import sys
+import traceback
 from collections.abc import Iterator
 from contextlib import contextmanager
 
@@ -30,6 +33,7 @@ sys.path.insert(0, ROOT)
 from alembic import command  # noqa: E402
 from alembic.config import Config as AlembicConfig  # noqa: E402
 from sqlalchemy import Connection, inspect, text  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
 # Import every models module so all tables are registered on Base.metadata.
 import app.admin.models  # noqa: E402,F401
@@ -45,6 +49,7 @@ import app.ratelimit.models  # noqa: E402,F401
 import app.web_analytics.models  # noqa: E402,F401
 import app.widgets.models  # noqa: E402,F401
 from app.common.db import Base, engine  # noqa: E402
+from app.widgets.catalog import publish_catalog  # noqa: E402
 
 
 def log(message: str) -> None:
@@ -79,6 +84,15 @@ def migration_lock(connection: Connection) -> Iterator[None]:
 def main() -> None:
     with engine.connect() as connection, migration_lock(connection):
         prepare()
+        publish_widgets()
+
+
+def publish_widgets() -> None:
+    try:
+        with Session(engine) as db:
+            log(f"Widget catalog: {publish_catalog(db)} published or updated")
+    except Exception:  # the store's own widgets must never keep the API from starting
+        log(f"WARNING: widget catalog not published\n{traceback.format_exc()}")
 
 
 def prepare() -> None:

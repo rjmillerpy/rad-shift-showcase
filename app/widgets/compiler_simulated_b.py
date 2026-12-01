@@ -7,7 +7,7 @@ from app.widgets.compiler_base import _escape, _wrap_runtime
 
 def _build_assembly(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("Assembly", "", _ASM_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("Assembly", None, _ASM_RUNNER.replace("__CODE__", escaped), css)
 
 
 _ASM_RUNNER = r"""try {
@@ -49,7 +49,7 @@ _ASM_RUNNER = r"""try {
 
 def _build_visual_basic(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("Visual Basic", "", _VB_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("Visual Basic", None, _VB_RUNNER.replace("__CODE__", escaped), css)
 
 
 _VB_RUNNER = r"""try {
@@ -92,7 +92,7 @@ _VB_RUNNER = r"""try {
 
 def _build_golang(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("Go", "", _GO_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("Go", None, _GO_RUNNER.replace("__CODE__", escaped), css)
 
 
 _GO_RUNNER = r"""try {
@@ -124,7 +124,7 @@ _GO_RUNNER = r"""try {
 
 def _build_rust(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("Rust", "", _RUST_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("Rust", None, _RUST_RUNNER.replace("__CODE__", escaped), css)
 
 
 _RUST_RUNNER = r"""try {
@@ -159,7 +159,7 @@ _RUST_RUNNER = r"""try {
 
 def _build_csharp(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("C#", "", _CSHARP_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("C#", None, _CSHARP_RUNNER.replace("__CODE__", escaped), css)
 
 
 _CSHARP_RUNNER = r"""try {

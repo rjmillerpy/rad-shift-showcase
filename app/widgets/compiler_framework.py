@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.widgets.compiler_base import _escape
+from app.widgets.runtime_scripts import BABEL, REACT, REACT_DOM, VUE
 
 _FRAMEWORK_STYLES = """\
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -28,9 +29,9 @@ def _build_react(code: str, css: str | None = None) -> str:
     return (
         _framework_head(css)
         + f"""<div id="root"></div>
-<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
-<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+{REACT.tag}
+{REACT_DOM.tag}
+{BABEL.tag}
 <script>
 try {{
   const code = {escaped};
@@ -56,7 +57,7 @@ def _build_vue(code: str, css: str | None = None) -> str:
     return (
         _framework_head(css)
         + f"""<div id="app"></div>
-<script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+{VUE.tag}
 <script>
 try {{
   const code = {escaped};

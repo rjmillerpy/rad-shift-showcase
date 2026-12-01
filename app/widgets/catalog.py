@@ -1,0 +1,79 @@
+"""RadShift's own widgets, published to the store (product roadmap, Phase 4).
+
+Run on every start (scripts/prepare_db.py), so a new or edited widget ships
+with the code. A widget that fails the security scan is never published.
+An admin's decision stands: one that was suspended or rejected stays that way.
+"""
+
+import logging
+import secrets
+import time
+from typing import cast
+
+from sqlalchemy.orm import Session
+
+from app.auth.models import User
+
+from .models import Widget
+from .of_the_day import OF_THE_DAY_WIDGETS
+from .service import compile_widget, scan_widget
+
+logger = logging.getLogger(__name__)
+
+# The space matters: signup refuses it (USERNAME_PATTERN), so nobody can have
+# registered this name and own the catalog.
+CATALOG_USERNAME = "RadShift Widgets"
+CATALOG_KEY = "catalog_key"  # in Widget.config
+CATALOG: list[dict] = [*OF_THE_DAY_WIDGETS]
+_COPIED_FIELDS = ("title", "description", "category", "icon_emoji", "tags", "code")
+
+
+def publish_catalog(db: Session) -> int:
+    """Add new catalog widgets and update changed ones. Returns how many changed."""
+    author_id = _catalog_author(db)
+    existing = {
+        cast(dict, widget.config or {}).get(CATALOG_KEY): widget
+        for widget in db.query(Widget).filter(Widget.author_id == author_id)
+    }
+    changed = sum(_publish(entry, existing.get(entry["key"]), author_id, db) for entry in CATALOG)
+    db.commit()
+    if changed:
+        logger.info("Catalog: published or updated %d widgets", changed)
+    return changed
+
+
+def _publish(entry: dict, widget: Widget | None, author_id: int, db: Session) -> bool:
+    if widget is not None and all(getattr(widget, f) == entry[f] for f in _COPIED_FIELDS):
+        return False
+    now = int(time.time())
+    if widget is None:
+        widget = Widget(
+            author_id=author_id,
+            config={CATALOG_KEY: entry["key"]},
+            language="html",
+            created_at=now,
+            published_at=now,
+        )
+        db.add(widget)
+    for field in _COPIED_FIELDS:
+        setattr(widget, field, entry[field])
+    widget.updated_at = now  # type: ignore[assignment]
+    passed = scan_widget(widget)["passed"]
+    if not passed:
+        widget.status = "rejected"  # type: ignore[assignment]
+        logger.error("Catalog widget %s failed the security scan", entry["key"])
+    elif widget.reviewed_by is None:  # no admin has ruled on it
+        widget.status = "approved"
+    widget.html_output = compile_widget(widget)  # type: ignore[assignment]
+    return True
+
+
+def _catalog_author(db: Session) -> int:
+    author = db.query(User).filter(User.username == CATALOG_USERNAME).first()
+    if author is None:
+        author = User(username=CATALOG_USERNAME, email=None, email_verified=True)
+        # nosemgrep: python.django.security.audit.unvalidated-password.unvalidated-password - 32 random bytes, never shown; not Django
+        author.set_password(secrets.token_urlsafe(32))
+        db.add(author)
+        db.flush()
+    return cast(int, author.id)

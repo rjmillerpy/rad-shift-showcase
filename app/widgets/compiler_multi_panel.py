@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from app.widgets.compiler_base import _escape
+from app.widgets.runtime_scripts import PYODIDE, SQLJS, SQLJS_BASE_URL, RuntimeScript
 
 # str.format templates: literal JavaScript/CSS braces are doubled.
 
 # Runs the compute panel client-side with Pyodide.
 _PYODIDE_LOADER = """
-<script src="https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js"></script>
+{script_tag}
 <script>
 (async function() {{
   try {{
@@ -32,11 +33,11 @@ _PYODIDE_LOADER = """
 
 # Runs the compute panel client-side with sql.js.
 _SQLJS_LOADER = """
-<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+{script_tag}
 <script>
 (async function() {{
   try {{
-    const SQL = await initSqlJs({{ locateFile: f => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/' + f }});
+    const SQL = await initSqlJs({{ locateFile: f => '{base_url}' + f }});
     const db = new SQL.Database();
     const statements = {escaped_compute}.split(';').filter(s => s.trim());
     const results = [];
@@ -62,7 +63,10 @@ _SQLJS_LOADER = """
 </script>"""
 
 # compute_language -> the loader that runs it and fires `compute-ready`.
-_COMPUTE_LOADERS: dict[str, str] = {"python": _PYODIDE_LOADER, "sql": _SQLJS_LOADER}
+_COMPUTE_LOADERS: dict[str, tuple[str, RuntimeScript]] = {
+    "python": (_PYODIDE_LOADER, PYODIDE),
+    "sql": (_SQLJS_LOADER, SQLJS),
+}
 
 # User JS that waits for the compute panel to finish.
 _DEFERRED_JS = """
@@ -97,10 +101,13 @@ _PAGE = """<!DOCTYPE html>
 def _compute_loader(compute_panel: str | None, compute_language: str | None) -> str:
     """The <script> that runs the compute panel, or "" when there is none or
     its language has no client-side runtime."""
-    template = _COMPUTE_LOADERS.get(compute_language or "")
-    if not compute_panel or template is None:
+    loader = _COMPUTE_LOADERS.get(compute_language or "")
+    if not compute_panel or loader is None:
         return ""
-    return template.format(escaped_compute=_escape(compute_panel))
+    template, script = loader
+    return template.format(
+        script_tag=script.tag, base_url=SQLJS_BASE_URL, escaped_compute=_escape(compute_panel)
+    )
 
 
 def _js_block(js_code: str, waits_for_compute: bool) -> str:

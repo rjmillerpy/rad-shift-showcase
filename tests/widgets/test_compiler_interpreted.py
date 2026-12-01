@@ -15,7 +15,6 @@ from app.widgets.compiler_interpreted import (
 BUILDERS = [
     ("python", _build_python, "print('hi')"),
     ("ruby", _build_ruby, "puts 'hi'"),
-    ("php", _build_php, "echo 'hi';"),
     ("sql", _build_sql, "SELECT 1"),
     ("lua", _build_lua, "print('hi')"),
 ]
@@ -44,3 +43,7 @@ def test_builder_embeds_css(name, builder, snippet) -> None:
     marker = ".interp-marker-xyz { color: lime; }"
     html = builder(snippet, css=marker)
     assert marker in html
+
+
+def test_php_says_it_cannot_run() -> None:
+    assert "PHP widgets cannot run" in _build_php("echo 'hi';")

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from app.widgets.runtime_scripts import RuntimeScript
+
 # ---------------------------------------------------------------------------
 # Shared HTML template
 # ---------------------------------------------------------------------------
@@ -18,11 +20,11 @@ body { font-family: 'Courier New', monospace; background: #1e1e1e; color: #d4d4d
 
 def _wrap_runtime(
     language: str,
-    interpreter_url: str,
+    interpreter: RuntimeScript | None,
     runner_js: str,
     css: str | None = None,
 ) -> str:
-    script_tag = f'<script src="{interpreter_url}"></script>' if interpreter_url else ""
+    script_tag = interpreter.tag if interpreter else ""
     return f"""<!DOCTYPE html>
 <html><head>
 <meta charset="utf-8">

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from app.widgets.compiler_base import _escape, _wrap_runtime
+from app.widgets.runtime_scripts import FENGARI, PYODIDE, RUBY, SQLJS, SQLJS_BASE_URL
 
 
 def _build_python(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         "Python",
-        "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js",
+        PYODIDE,
         f"""async function main() {{
   try {{
     const pyodide = await loadPyodide();
@@ -27,7 +28,7 @@ def _build_ruby(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         "Ruby",
-        "https://cdn.jsdelivr.net/npm/ruby-head-wasm-wasi@latest/dist/browser.script.iife.js",
+        RUBY,
         f"""(async () => {{
   try {{
     const rubyCode = {escaped};
@@ -36,7 +37,7 @@ def _build_ruby(code: str, css: str | None = None) -> str:
     el.textContent = 'require "js"\\n' +
       'original_puts = method(:puts)\\n' +
       'define_method(:puts) do |*args|\\n' +
-      '  args.each {{ |a| JS.global[:document].getElementById("output")[:textContent] += a.to_s + "\\\\n" }}\\n' +
+      '  args.each {{ |a| out = JS.global[:document].getElementById("output"); out[:textContent] = out[:textContent].to_s + a.to_s + "\\\\n" }}\\n' +
       'end\\n' + rubyCode;
     document.body.appendChild(el);
   }} catch (e) {{ printErr('Error: ' + e.message); }}
@@ -46,20 +47,10 @@ def _build_ruby(code: str, css: str | None = None) -> str:
 
 
 def _build_php(code: str, css: str | None = None) -> str:
-    escaped = _escape(code)
+    """Says PHP can't run. Its runtime's URL (php-wasm@8.2) is a 404: no such
+    version was ever published, and the real package has a different API."""
     return _wrap_runtime(
-        "PHP",
-        "https://unpkg.com/php-wasm@8.2/php-web.js",
-        f"""(async () => {{
-  try {{
-    const php = new PHP();
-    await php.init();
-    const result = await php.run({escaped});
-    print(result.stdout || '');
-    if (result.stderr) printErr(result.stderr);
-  }} catch (e) {{ printErr('Error: ' + e.message); }}
-}})();""",
-        css,
+        "PHP", None, "printErr('PHP widgets cannot run in the browser yet.');", css
     )
 
 
@@ -67,10 +58,10 @@ def _build_sql(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         "SQL",
-        "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js",
+        SQLJS,
         f"""async function main() {{
   try {{
-    const SQL = await initSqlJs({{ locateFile: f => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/' + f }});
+    const SQL = await initSqlJs({{ locateFile: f => '{SQLJS_BASE_URL}' + f }});
     const db = new SQL.Database();
     const statements = {escaped}.split(';').filter(s => s.trim());
     for (const stmt of statements) {{
@@ -95,7 +86,7 @@ def _build_lua(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         "Lua",
-        "https://cdn.jsdelivr.net/npm/fengari-web@0.1.4/dist/fengari-web.js",
+        FENGARI,
         f"""try {{
   const luaCode = {escaped};
   const el = document.createElement('script');

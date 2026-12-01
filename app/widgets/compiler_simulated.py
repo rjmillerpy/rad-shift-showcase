@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from app.widgets.compiler_base import _escape, _wrap_runtime
+from app.widgets.runtime_scripts import JSCPP, TYPESCRIPT
 
 
 def _build_simulated(code: str, language: str, css: str | None = None) -> str:
@@ -10,7 +11,7 @@ def _build_simulated(code: str, language: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         language,
-        "",
+        None,
         f"""print('=== {language} (simulated) ===');
 print('');
 try {{
@@ -31,7 +32,7 @@ def _build_nodejs(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         "Node.js",
-        "",
+        None,
         f"""const process = {{ env: {{}}, argv: ['node', 'script.js'], exit: () => {{}}, version: 'v20.0.0' }};
 const require = (mod) => {{
   const shims = {{
@@ -62,7 +63,7 @@ def _build_cpp(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         "C/C++",
-        "https://cdn.jsdelivr.net/npm/JSCPP@2.0.2/dist/JSCPP.js",
+        JSCPP,
         f"""try {{
   const config = {{ stdio: {{ write: function(s) {{ print(s); }} }} }};
   JSCPP.run({escaped}, '', config);
@@ -75,30 +76,24 @@ def _build_typescript(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
     return _wrap_runtime(
         "TypeScript",
-        "",
-        f"""const _tsScript = document.createElement('script');
-_tsScript.src = 'https://cdn.jsdelivr.net/npm/typescript@5/lib/typescript.min.js';
-_tsScript.onload = () => {{
-  try {{
-    const js = ts.transpile({escaped}, {{ target: ts.ScriptTarget.ES2020 }});
-    const origLog = console.log;
-    const origErr = console.error;
-    console.log = (...args) => print(args.map(String).join(' '));
-    console.error = (...args) => printErr(args.map(String).join(' '));
-    (new Function(js))();
-    console.log = origLog;
-    console.error = origErr;
-  }} catch (e) {{ printErr('Error: ' + e.message); }}
-}};
-_tsScript.onerror = () => printErr('Failed to load TypeScript compiler');
-document.head.appendChild(_tsScript);""",
+        TYPESCRIPT,
+        f"""try {{
+  const js = ts.transpile({escaped}, {{ target: ts.ScriptTarget.ES2020 }});
+  const origLog = console.log;
+  const origErr = console.error;
+  console.log = (...args) => print(args.map(String).join(' '));
+  console.error = (...args) => printErr(args.map(String).join(' '));
+  (new Function(js))();
+  console.log = origLog;
+  console.error = origErr;
+}} catch (e) {{ printErr('Error: ' + e.message); }}""",
         css,
     )
 
 
 def _build_basic(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("BASIC", "", _BASIC_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("BASIC", None, _BASIC_RUNNER.replace("__CODE__", escaped), css)
 
 
 _BASIC_RUNNER = r"""try {
@@ -135,7 +130,7 @@ _BASIC_RUNNER = r"""try {
 
 def _build_fortran(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("Fortran", "", _FORTRAN_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("Fortran", None, _FORTRAN_RUNNER.replace("__CODE__", escaped), css)
 
 
 _FORTRAN_RUNNER = r"""try {
@@ -171,7 +166,7 @@ _FORTRAN_RUNNER = r"""try {
 
 def _build_cobol(code: str, css: str | None = None) -> str:
     escaped = _escape(code)
-    return _wrap_runtime("COBOL", "", _COBOL_RUNNER.replace("__CODE__", escaped), css)
+    return _wrap_runtime("COBOL", None, _COBOL_RUNNER.replace("__CODE__", escaped), css)
 
 
 _COBOL_RUNNER = r"""try {
