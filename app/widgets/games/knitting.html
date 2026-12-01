@@ -1,0 +1,33 @@
+<p class="small">The chart shows the right side: ▢ looks knit, ● looks purled. Right-side rows go right to left, as charted. Wrong-side rows go left to right, and you work the opposite stitch. Keys: K and P.</p>
+<div class="row"><select id="pattern" aria-label="Pattern" class="grow"></select><span id="side"></span></div>
+<div id="chart" class="grid" role="img" aria-label="Knitting chart"></div>
+<div class="row pad"><button id="knit">Knit (K)</button><button id="purl">Purl (P)</button><button id="again">Cast on</button></div>
+<p class="center">Dropped <b id="drops">0</b> of 5 · Run <b id="streak">0</b> · Best piece <b id="best">0</b></p>
+<script>
+var state = rules.start(0);
+function draw() {
+  var rows = state.pattern.rows, cells = [];
+  for (var r = rows.length - 1; r >= 0; r--) for (var c = 0; c < rows[r].length; c++) {
+    var here = !state.over && r === state.row && c === rules.column(state), done = rules.worked(state, r, c);
+    cells.push(el("div", { textContent: rows[r][c] === "K" ? "▢" : "●", className: here ? "center on" : "center", style: "padding:4px 0;border-radius:4px;background:" + (done ? "#d6a5c9" : "#fff") }));
+  }
+  $("chart").style.gridTemplateColumns = "repeat(" + rows[0].length + ",1fr)";
+  $("chart").replaceChildren.apply($("chart"), cells);
+  $("side").textContent = state.over ? "" : "Row " + (state.row + 1) + ", " + (rules.wrongSide(state) ? "WRONG side →" : "right side ←");
+  $("drops").textContent = state.drops; $("streak").textContent = state.streak;
+  $("knit").disabled = $("purl").disabled = state.over;
+}
+function work(stitch) {
+  if (state.over) return;
+  var right = rules.work(state, stitch);
+  note(right ? "" : "Dropped one. " + (rules.wrongSide(state) ? "It's a wrong-side row: swap the stitch." : "Work what the chart shows."));
+  if (state.over) { keepBest(rules.score(state)); note(state.won ? state.pattern.name + " bound off. Score " + rules.score(state) + "." : "Too many dropped stitches. Cast on again."); }
+  draw();
+}
+function again() { state = rules.start(Number($("pattern").value)); note(""); draw(); }
+rules.PATTERNS.forEach(function (p, i) { $("pattern").append(el("option", { value: i, textContent: p.name })); });
+$("knit").addEventListener("click", work.bind(null, "K")); $("purl").addEventListener("click", work.bind(null, "P"));
+$("again").addEventListener("click", again); $("pattern").addEventListener("change", again);
+addEventListener("keydown", function (event) { var k = event.key.toUpperCase(); if ((k === "K" || k === "P") && event.target.tagName !== "SELECT") work(k); });
+showBest().then(function () { draw(); ready(); });
+</script>

@@ -1,0 +1,8 @@
+canvas { display: block; width: 100%; max-width: 480px; margin: 0 auto 8px; border-radius: 10px; touch-action: none; background: #10131f; }
+.pad { justify-content: center; }
+.pad button { min-width: 52px; min-height: 44px; touch-action: manipulation; user-select: none; }
+.grid { display: grid; gap: 3px; max-width: 420px; margin: 0 auto 8px; }
+.grid button { padding: 0; aspect-ratio: 1; font-size: 18px; min-width: 0; }
+.card { border: 1px solid #b9b9c8; border-radius: 10px; padding: 10px; background: #fff; text-align: left; }
+.on { outline: 3px solid #3d5afe; outline-offset: -2px; }
+.center { text-align: center; }

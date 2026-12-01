@@ -1,0 +1,46 @@
+<div class="row"><select id="game" aria-label="Game"><option value="klondike">Klondike</option><option value="freecell">FreeCell</option><option value="spider">Spider, one suit</option></select><button id="again">Deal</button><button id="undo">Undo</button><button id="stock">Stock</button></div>
+<div id="top" class="row" style="gap:4px;min-height:44px"></div>
+<div id="piles" style="display:flex;gap:3px;align-items:flex-start;min-height:250px"></div>
+<p class="center">Moves <b id="moves">0</b> · Games won <b id="wins">0</b></p>
+<p class="small" id="help"></p>
+<script>
+var RANKS = "A23456789", SUITS = ["♣", "♦", "♥", "♠"], HELP = { klondike: "Build down in alternating colors; aces up by suit at the top. Kings go in empty piles. ", freecell: "Four free cells hold one card each. Build down in alternating colors; aces up by suit. ", spider: "Build down from king to ace; a full run leaves the table. Stock deals one to every pile. " };
+var state = null, chosen = null, past = [], wins = 0;
+function label(c) { var r = rules.rank(c); return (r < 9 ? RANKS[r] : ["10", "J", "Q", "K"][r - 9]) + SUITS[rules.suit(c)]; }
+function same(a, b) { return a && b && a.at === b.at && a.i === b.i && a.from === b.from; }
+function cardButton(text, place, red, up) {
+  return el("button", { textContent: text, className: same(chosen, place) ? "on" : "", onclick: tap.bind(null, place),
+    style: "padding:3px 0;min-width:0;width:100%;font-size:14px;min-height:30px;color:" + (red ? "#b3261e" : "#1d1d27") + ";background:" + (up ? "#fff" : "#7a86b8") });
+}
+function slot(place, card, blank) { return el("span", { style: "flex:1;max-width:52px" }, cardButton(card === undefined || card === null ? blank : label(card), place, card !== undefined && card !== null && rules.red(card), true)); }
+function keep(before) { past.push(before); if (past.length > 200) past.shift(); }
+function tryMove(from, to) { var before = rules.copy(state); if (!rules.move(state, from, to)) return false; keep(before); return true; }
+function tap(place) {
+  if (state.won) return;
+  if (chosen && !same(chosen, place)) { var moved = tryMove(chosen, place); chosen = moved || !rules.cardsAt(state, place).length ? null : place; if (moved) finish(); }
+  else if (chosen) { var home = { at: "home", i: rules.suit(rules.cardsAt(state, place)[0]) }; if (state.homes.length && tryMove(place, home)) finish(); chosen = null; }
+  else if (rules.cardsAt(state, place).length) chosen = place;
+  draw();
+}
+function finish() { note(""); if (state.won) { wins++; save("wins", wins); note("You won in " + state.moves + " moves!"); } }
+function draw() {
+  var top = state.cells.map(function (c, i) { return slot({ at: "cell", i: i }, c, "free"); });
+  if (state.game === "klondike") top.push(slot({ at: "waste", i: 0 }, state.waste[state.waste.length - 1], "–"));
+  state.homes.forEach(function (h, i) { top.push(slot({ at: "home", i: i }, h[h.length - 1], SUITS[i])); });
+  if (state.game === "spider") top.push(el("span", { textContent: "Runs cleared " + state.sets + " of 8" }));
+  $("top").replaceChildren.apply($("top"), top);
+  $("piles").replaceChildren.apply($("piles"), state.piles.map(function (p, i) {
+    var cards = p.map(function (c, from) { var up = from >= state.down[i]; return cardButton(up ? label(c) : "▒", { at: "pile", i: i, from: from }, up && rules.red(c), up); });
+    return el.apply(null, ["div", { style: "flex:1;min-width:0" }].concat(cards.length ? cards : [cardButton(" ", { at: "pile", i: i, from: 0 }, false, true)]));
+  }));
+  $("moves").textContent = state.moves; $("wins").textContent = wins; $("undo").disabled = !past.length || state.won;
+  $("stock").hidden = state.game === "freecell"; $("stock").disabled = !rules.canDeal(state); $("stock").textContent = "Stock (" + state.stock.length + ")";
+  $("help").textContent = HELP[state.game] + "Tap a card, then where it goes. Tap it twice to send it home. Not every deal can be won.";
+}
+function fresh() { state = rules.start($("game").value, anySeed()); past = []; chosen = null; draw(); }
+function again() { note(""); fresh(); }
+$("again").addEventListener("click", again); $("game").addEventListener("change", again);
+$("undo").addEventListener("click", function () { state = past.pop() || state; chosen = null; draw(); });
+$("stock").addEventListener("click", function () { if (!rules.canDeal(state)) return; keep(rules.copy(state)); rules.deal(state); chosen = null; finish(); draw(); });
+load("wins", 0).then(function (n) { wins = n; fresh(); ready(); });
+</script>

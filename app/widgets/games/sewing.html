@@ -1,0 +1,33 @@
+<p class="small">Keep the needle on the chalk line: left and right, or drag. Hold up to sew faster. 70% of stitches on the line passes.</p>
+<div class="row"><b id="name" class="grow"></b><span>Stitches on line <b id="score">0</b>%</span></div>
+<canvas id="board" width="480" height="300" role="img" aria-label="Cloth moving under a sewing needle"></canvas>
+<div class="row pad"><button data-hold="left">◀</button><button data-hold="up">Faster</button><button data-hold="right">▶</button><button id="again">Start seam</button></div>
+<p class="center small">Pieces finished <b id="done">0</b> of 5 · Best seam <b id="best">0</b>%</p>
+<script>
+var NEEDLE_Y = 90, ctx = $("board").getContext("2d"), level = 0, going = false, state = rules.start(anySeed(), 0);
+function wanted() {
+  var steer = (input.keys.right ? 1 : 0) - (input.keys.left ? 1 : 0);
+  if (input.pointer) steer = clamp((input.pointer.x - state.x) / 10, -1, 1);
+  return { steer: steer, fast: input.keys.up };
+}
+function finish() {
+  var score = rules.score(state), passed = score >= rules.PASS;
+  going = false; keepBest(score);
+  if (passed && level < rules.LEVELS) { level++; save("level", level); }
+  note(passed ? state.name + " finished, " + score + "% on the line." : score + "% on the line. Unpick it and try again.");
+  show();
+}
+function step(dt) { if (!going) return; rules.step(state, wanted(), dt); if (state.over) finish(); }
+function show() { $("name").textContent = state.name; $("done").textContent = level; $("again").textContent = level < rules.LEVELS ? "Start seam" : "Sew another dress"; }
+function draw() {
+  box(ctx, 0, 0, 480, 300, "#3f5f78");
+  for (var y = 0; y < 300; y += 6) { var at = state.y + y - NEEDLE_Y; if (at >= 0 && at <= state.length) box(ctx, state.line(at) - 1.5, y, 3, 3, "#f5f1d8"); }
+  state.stitches.slice(-12).forEach(function (t) { box(ctx, t.x - 2, t.y - state.y + NEEDLE_Y - 4, 4, 8, t.off <= rules.GOOD ? "#9af0b0" : "#ff8a80"); });
+  box(ctx, state.x - 2, NEEDLE_Y - 60, 4, 60, "#e8e8ee"); disc(ctx, state.x, NEEDLE_Y, 3, "#fff");
+  if (!going && !state.over) words(ctx, "Press Start seam", 240, 190, "#fff", 18);
+  $("score").textContent = rules.score(state);
+}
+$("again").addEventListener("click", function () { state = rules.start(anySeed(), Math.min(level, rules.LEVELS - 1)); going = true; note(""); show(); this.blur(); });
+listen($("board"));
+Promise.all([showBest(), load("level", 0)]).then(function (saved) { level = saved[1]; state = rules.start(anySeed(), Math.min(level, rules.LEVELS - 1)); show(); run(step, draw); ready(); });
+</script>

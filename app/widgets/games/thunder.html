@@ -1,0 +1,41 @@
+<p class="small">Drift left and right. Hold Rain over fields to keep them in the green band, Zap the crows, refill over the lake, keep the town dry.</p>
+<canvas id="board" width="480" height="240" role="img" aria-label="A storm cloud over fields, a lake and a town"></canvas>
+<div class="row pad"><button data-hold="left">◀</button><button data-hold="down">Rain</button><button data-hold="up">Zap</button><button data-hold="right">▶</button><button id="again">New season</button></div>
+<p class="center">Water <b id="water">100</b> · Flood <b id="flood">0</b>% · <b id="left">100</b>s · Best <b id="best">0</b></p>
+<script>
+var GROUND = 180, ctx = $("board").getContext("2d"), state = rules.start(anySeed()), going = false;
+function wanted() {
+  var move = (input.keys.right ? 1 : 0) - (input.keys.left ? 1 : 0);
+  if (input.pointer) move = clamp((input.pointer.x - state.x) / 12, -1, 1);
+  return { move: move, rain: input.keys.down || input.keys.act || (input.pointer && Math.abs(move) < 1), zap: input.keys.up };
+}
+function step(dt) {
+  var want = wanted();
+  if (!going) { going = !state.over && (want.move !== 0 || want.rain); return; }
+  rules.step(state, want, dt);
+  if (!state.over) return;
+  going = false; keepBest(rules.score(state));
+  note(state.won ? "Every field is ready. A fine season!" : state.left <= 0 ? "Season over." : "The town flooded.");
+}
+function drawPlot(p) {
+  if (p.kind === "lake") { disc(ctx, p.x, GROUND + 14, 36, "#3c86d8"); box(ctx, p.x - 40, GROUND + 14, 80, 60, "#2f4a34"); return; }
+  if (p.kind === "town") { box(ctx, p.x - 16, GROUND - 26, 14, 26, "#b98d7a"); box(ctx, p.x + 2, GROUND - 18, 14, 18, "#c9a08d"); return; }
+  var ok = p.wet >= rules.LOW && p.wet <= rules.HIGH;
+  box(ctx, p.x - 28, GROUND, 56, 10, ok ? "#57b368" : p.wet < rules.LOW ? "#b08b52" : "#4a6fa5");
+  for (var i = -2; i <= 2; i++) box(ctx, p.x + i * 10 - 2, GROUND - p.grown * 0.4, 4, p.grown * 0.4, p.grown >= 100 ? "#ffd166" : "#8ed081");
+  box(ctx, p.x - 25, GROUND + 22, 50, 6, "#1f2a22"); box(ctx, p.x - 25, GROUND + 22, p.wet / 2, 6, "#6fb7ff");
+  if (p.crow) { disc(ctx, p.x, GROUND - 52, 9, "#111"); box(ctx, p.x + 7, GROUND - 54, 8, 4, "#f2b544"); }
+}
+function draw() {
+  box(ctx, 0, 0, 480, 240, "#5c6f96"); box(ctx, 0, GROUND, 480, 60, "#2f4a34");
+  state.plots.forEach(drawPlot);
+  if (going && wanted().rain && state.water > 0) for (var i = 0; i < 12; i++) box(ctx, state.x - 26 + i * 4.6, 62 + (i * 37 + (calm ? 0 : state.left * 300)) % 110, 2, 9, "#bcd9ff");
+  if (state.wait > rules.ZAP_WAIT - 0.15) box(ctx, state.x - 2, 60, 5, GROUND - 60, "#fff3a0");
+  [[-20, 4, 18], [0, -5, 24], [20, 4, 18]].forEach(function (c) { disc(ctx, state.x + c[0], 44 + c[1], c[2], "#39415c"); });
+  if (!going && !state.over) words(ctx, "Drift to start", 240, 110, "#fff", 18);
+  $("water").textContent = Math.round(state.water); $("flood").textContent = Math.round(state.flood); $("left").textContent = Math.max(0, Math.ceil(state.left));
+}
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); going = false; note(""); this.blur(); });
+listen($("board"));
+showBest().then(function () { run(step, draw); ready(); });
+</script>

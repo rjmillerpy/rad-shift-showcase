@@ -1,0 +1,56 @@
+<p class="small">❄ frost beats 🍃 moss, moss beats ⚙ rust, rust beats frost. Quick goes first, Heavy can miss, Guard halves the next hit. Beat eight rivals.</p>
+<canvas id="board" width="480" height="180" role="img" aria-label="Two critters facing each other"></canvas>
+<div class="row pad" id="moves"></div>
+<ul id="team"></ul>
+<div class="small" id="log" role="log" style="min-height:34px"></div>
+<div class="row pad"><button id="again">New team</button></div>
+<p class="center">Rivals beaten <b id="round">0</b> of 8 · Best <b id="best">0</b></p>
+<script>
+var state = rules.start(anySeed()), ctx = $("board").getContext("2d"), MARK = { frost: "❄", moss: "🍃", rust: "⚙" }, TINT = { frost: "#8fd0ff", moss: "#8ed081", rust: "#e09a6a" };
+var LOOKS = { Pilfrost: [34, "point"], Snoozle: [44, "round"], Icklewing: [28, "wing"], Bogbean: [40, "stalk"], Thicketeer: [36, "point"], Fernip: [28, "stalk"], Clankett: [42, "wing"], Tinmouse: [27, "round"], Oxidog: [36, "flop"] };
+function ear(kind, x, side, size, color) {
+  var top = 110 - size;
+  if (kind === "round") disc(ctx, x + side * size * 0.7, top + 8, size * 0.32, color);
+  else if (kind === "flop") box(ctx, x + side * size - 6, top + 14, 12, size, color);
+  else if (kind === "stalk") { box(ctx, x + side * 12 - 2, top - 14, 4, 20, color); disc(ctx, x + side * 12, top - 16, 6, "#ffd166"); }
+  else {
+    var out = kind === "wing" ? size * 1.5 : size * 0.8, high = kind === "wing" ? 90 : top - 16;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x + side * 8, top + 4); ctx.lineTo(x + side * out, high); ctx.lineTo(x + side * size * 0.95, 112); ctx.fill();
+  }
+}
+function critter(c, x, flip) {
+  var size = LOOKS[c.name][0], color = TINT[c.type], lean = flip * 8, eye = 110 - size * 0.25;
+  [-1, 1].forEach(function (side) { ear(LOOKS[c.name][1], x, side, size, color); });
+  disc(ctx, x, 110, size, color);
+  [-9, 9].forEach(function (dx) { disc(ctx, x + lean + dx, eye, 6, "#fff"); disc(ctx, x + lean * 1.2 + dx, eye, 3, "#222"); });
+  words(ctx, MARK[c.type] + " " + c.name + " Lv " + c.level, x, 30, "#fff", 15);
+  box(ctx, x - 60, 156, 120, 8, "#333b5c"); box(ctx, x - 60, 156, 120 * c.hp / c.max, 8, c.hp / c.max > 0.35 ? "#8ed081" : "#ef6f6f");
+}
+function scene() {
+  ctx.clearRect(0, 0, 480, 180);
+  critter(state.team[state.active], 120, 1);
+  if (state.rivals.length) critter(state.rivals[0], 360, -1);
+  if (state.offer) words(ctx, MARK[state.offer.type] + " " + state.offer.name + " wants to join", 360, 100, "#ffd166", 15);
+}
+function member(c, i) {
+  var button = state.offer ? el("button", { textContent: "Replace", onclick: function () { rules.onward(state, i); note(""); draw(); } })
+    : el("button", { textContent: "Send in", disabled: state.over || i === state.active || c.hp <= 0, onclick: function () { rules.swap(state, i); after(); } });
+  return el("li", {}, el("span", { className: "grow", textContent: MARK[c.type] + " " + c.name + " Lv " + c.level }), el("span", { textContent: Math.ceil(c.hp) + "/" + c.max }), button);
+}
+function actions() {
+  if (state.offer) return [el("button", { textContent: "Keep my team", onclick: function () { rules.onward(state, -1); note(""); draw(); } })];
+  return Object.keys(rules.MOVES).map(function (m) { return el("button", { textContent: m[0].toUpperCase() + m.slice(1), disabled: state.over || state.team[state.active].hp <= 0, onclick: function () { rules.fight(state, m); after(); } }); });
+}
+function draw() {
+  scene();
+  $("moves").replaceChildren.apply($("moves"), actions()); $("team").replaceChildren.apply($("team"), state.team.map(member));
+  $("log").textContent = state.log.join(" "); $("round").textContent = state.round;
+}
+function after() {
+  if (state.over) { keepBest(state.round); note(state.won ? "Champion of the hedgerow!" : "Your team is worn out."); }
+  else note(state.offer ? "Won! Keep your team or swap the newcomer in." : state.team[state.active].hp <= 0 ? "Send in another critter." : "");
+  draw();
+}
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); note(""); draw(); });
+showBest().then(function () { draw(); ready(); });
+</script>

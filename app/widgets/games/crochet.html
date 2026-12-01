@@ -1,0 +1,37 @@
+<p class="small">Work every stitch of the round below and end on the target. sc keeps the count, inc makes two in one, dec turns two into one. Spread incs and decs evenly for full marks.</p>
+<div class="row"><select id="shape" aria-label="Shape" class="grow"></select><span id="round"></span></div>
+<canvas id="board" width="480" height="230" role="img" aria-label="The piece so far"></canvas>
+<div class="row pad"><button data-st="sc">sc</button><button data-st="inc">inc</button><button data-st="dec">dec</button><button id="frog">Frog round</button><button id="again">Start over</button></div>
+<p class="center">Left to work <b id="left"></b> · Made <b id="made"></b> of <b id="target"></b> · Best <b id="best">0</b></p>
+<script>
+var ctx = $("board").getContext("2d"), state = rules.start(0), TINTS = { sc: "#9fd6c2", inc: "#ffd166", dec: "#ef6f8f" };
+function drawRing() {
+  var n = Math.max(1, state.below), angle = 6.28 / n, at = 0;
+  for (var i = 0; i < n; i++) disc(ctx, 125 + 85 * Math.cos(i * angle - 1.57), 115 + 85 * Math.sin(i * angle - 1.57), 8, "#3a4262");
+  state.work.forEach(function (name) {
+    for (var u = 0; u < rules.STITCHES[name].uses; u++, at++) disc(ctx, 125 + 85 * Math.cos(at * angle - 1.57), 115 + 85 * Math.sin(at * angle - 1.57), 8, TINTS[name]);
+  });
+  words(ctx, state.over ? "Done" : state.made + " / " + rules.target(state), 125, 120, "#fff", 18);
+}
+function draw() {
+  ctx.clearRect(0, 0, 480, 230);
+  state.shape.rounds.forEach(function (n, i) { box(ctx, 360 - n * 4.5, 205 - i * 24, n * 9, 20, i < state.round ? "#9fd6c2" : i === state.round ? "#ffd166" : "#2a3150"); });
+  drawRing();
+  $("round").textContent = state.over ? "" : "Round " + (state.round + 1) + " of " + state.shape.rounds.length;
+  $("left").textContent = state.below - state.used; $("made").textContent = state.made; $("target").textContent = state.over ? state.made : rules.target(state);
+  document.querySelectorAll("[data-st]").forEach(function (b) { b.disabled = !rules.canWork(state, b.dataset.st); });
+}
+var SAYS = { ok: "", no: "", round: "Round closed.", miss: "That round ended on the wrong count, so it's been pulled out. Try it again." };
+document.querySelectorAll("[data-st]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    note(SAYS[rules.work(state, b.dataset.st)]);
+    if (state.over) { keepBest(rules.score(state)); note(state.shape.name + " finished, " + rules.score(state) + " for evenness."); }
+    draw();
+  });
+});
+function again() { state = rules.start(Number($("shape").value)); note(""); draw(); }
+$("frog").addEventListener("click", function () { if (!state.over) rules.frog(state); draw(); });
+$("again").addEventListener("click", again); $("shape").addEventListener("change", again);
+rules.SHAPES.forEach(function (s, i) { $("shape").append(el("option", { value: i, textContent: s.name })); });
+showBest().then(function () { draw(); ready(); });
+</script>

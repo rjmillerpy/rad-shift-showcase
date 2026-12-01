@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 
 from .gadgets_catalog import GADGET_WIDGETS
+from .games_catalog import GAME_WIDGETS
 from .models import Widget
 from .of_the_day import OF_THE_DAY_WIDGETS
 from .service import compile_widget, scan_widget
@@ -25,7 +26,7 @@ logger = logging.getLogger(__name__)
 # registered this name and own the catalog.
 CATALOG_USERNAME = "RadShift Widgets"
 CATALOG_KEY = "catalog_key"  # in Widget.config
-CATALOG: list[dict] = [*OF_THE_DAY_WIDGETS, *GADGET_WIDGETS]
+CATALOG: list[dict] = [*OF_THE_DAY_WIDGETS, *GADGET_WIDGETS, *GAME_WIDGETS]
 _COPIED_FIELDS = (
     "title",
     "description",

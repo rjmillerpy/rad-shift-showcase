@@ -1,0 +1,34 @@
+<p class="small">Fly near junk to hook it, then tow it to the green depot. Arrow keys, the pad, or hold where you want to go. Don't hit the planet.</p>
+<canvas id="board" width="480" height="320" role="img" aria-label="A tug towing space junk around a planet"></canvas>
+<div class="row pad"><button data-hold="left">◀</button><button data-hold="up">▲</button><button data-hold="down">▼</button><button data-hold="right">▶</button><button id="again">New shift</button></div>
+<p class="center">Cleared <b id="saved">0</b> of 6 · <b id="left">90</b>s · Best <b id="best">0</b></p>
+<script>
+var ctx = $("board").getContext("2d"), state = rules.start(anySeed()), going = false;
+function wanted() {
+  var x = (input.keys.right ? 1 : 0) - (input.keys.left ? 1 : 0), y = (input.keys.down ? 1 : 0) - (input.keys.up ? 1 : 0), p = input.pointer;
+  if (p) { var d = Math.max(1, Math.hypot(p.x - state.ship.x, p.y - state.ship.y)); x = (p.x - state.ship.x) / d; y = (p.y - state.ship.y) / d; }
+  return { x: x, y: y };
+}
+function step(dt) {
+  var want = wanted();
+  if (!going) { going = !state.over && (want.x !== 0 || want.y !== 0); return; }
+  rules.step(state, want, dt);
+  if (!state.over) return;
+  going = false; keepBest(rules.score(state));
+  note(state.won ? "Orbit cleared!" : state.left <= 0 ? "Shift over." : "The planet won that one.");
+}
+function draw() {
+  ctx.clearRect(0, 0, rules.W, rules.H);
+  for (var i = 0; i < 40; i++) box(ctx, i * 97 % 480, i * 61 % 320, 2, 2, "#3d4668");
+  disc(ctx, rules.PLANET.x, rules.PLANET.y, rules.PLANET.r, "#c96f4a"); disc(ctx, rules.PLANET.x - 9, rules.PLANET.y - 9, 10, "#dd8a63");
+  ctx.strokeStyle = "#5be08a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(rules.DEPOT.x, rules.DEPOT.y, rules.DEPOT.r, 0, 7); ctx.stroke();
+  if (state.tow) { ctx.strokeStyle = "#cfd4ea"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(state.ship.x, state.ship.y); ctx.lineTo(state.tow.x, state.tow.y); ctx.stroke(); }
+  state.junk.forEach(function (j) { box(ctx, j.x - 6, j.y - 6, 12, 12, j === state.tow ? "#ffd166" : "#9aa3c0"); });
+  disc(ctx, state.ship.x, state.ship.y, 8, "#6fb7ff"); disc(ctx, state.ship.x, state.ship.y, 3, "#fff");
+  if (!going && !state.over) words(ctx, "Steer to start", 240, 60, "#fff", 18);
+  $("saved").textContent = state.saved; $("left").textContent = Math.max(0, Math.ceil(state.left));
+}
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); going = false; note(""); this.blur(); });
+listen($("board"));
+showBest().then(function () { run(step, draw); ready(); });
+</script>

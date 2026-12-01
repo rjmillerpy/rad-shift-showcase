@@ -1,0 +1,18 @@
+<p class="small">Does this read like slop? Every post was made up for the game. It's about the writing: no tell proves who or what wrote something.</p>
+<div class="card" id="post" style="font-size:17px;min-height:96px"></div>
+<div class="row pad" style="margin-top:8px"><button id="slop">🪣 Slop</button><button id="not">🌱 Not slop</button><button id="again">New feed</button></div>
+<p class="center" id="why" role="log" style="min-height:40px"></p>
+<p class="center">Post <b id="at">1</b> of 10 · Right <b id="right">0</b> · Run <b id="streak">0</b> · Best <b id="best">0</b></p>
+<script>
+var state = rules.start(anySeed());
+function draw() {
+  $("post").textContent = state.over ? "That's the feed. " + state.right + " of 10 right, longest run " + state.longest + "." : state.posts[state.at].text;
+  $("why").textContent = state.last ? (state.last.right ? "✓ " : "✗ ") + (state.last.slop ? "Slop: " : "Not slop: ") + state.last.why : "";
+  $("at").textContent = Math.min(rules.ROUND, state.at + 1); $("right").textContent = state.right; $("streak").textContent = state.streak;
+  $("slop").disabled = $("not").disabled = state.over;
+}
+function judge(slop) { rules.judge(state, slop); if (state.over) keepBest(rules.score(state)); draw(); }
+$("slop").addEventListener("click", judge.bind(null, true)); $("not").addEventListener("click", judge.bind(null, false));
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); draw(); });
+showBest().then(function () { draw(); ready(); });
+</script>

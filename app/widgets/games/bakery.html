@@ -1,0 +1,40 @@
+<p class="small">Mix what's ordered. Move dough to an oven when it's ready (green), and take it out when it's ready. Three lost customers close the shop.</p>
+<div class="row"><span class="grow">Takings $<b id="earned">0</b> · <b id="hearts">3</b> chances</span><span>Dawn in <b id="left">120</b>s</span></div>
+<div id="orders" class="row"></div>
+<div class="row" id="mix"></div>
+<div class="row" id="shelves" aria-label="Proofing shelves"></div>
+<div class="row" id="ovens" aria-label="Ovens"></div>
+<div class="row pad"><button id="again">Open the bakery</button><button id="pause" disabled>Pause</button></div>
+<p class="center small">Rack: <span id="rack">empty</span> · Best $<b id="best">0</b></p>
+<script>
+var FACES = { roll: "🥯 Roll", loaf: "🍞 Loaf", brioche: "🥐 Brioche" }, TINT = { raw: "#eef0f5", ready: "#bff0c8", over: "#ffc9c2" };
+var state = rules.start(anySeed()), going = false;
+function slots(id, items, where, act, empty) {
+  while ($(id).children.length < items.length) $(id).append(el("button", { style: "min-height:52px;flex:1", onclick: act.bind(null, $(id).children.length) }));
+  items.forEach(function (item, i) {
+    var button = $(id).children[i], stage = item ? rules.stage(item, where) : "raw";
+    var text = item ? FACES[item.bread] + " " + stage + " " + Math.floor(item.time) + "s" : empty;
+    if (button.textContent !== text) button.textContent = text;
+    button.disabled = !item || !going; button.style.background = item ? TINT[stage] : "#fff";
+  });
+}
+function draw() {
+  $("earned").textContent = state.earned; $("hearts").textContent = Math.max(0, state.hearts); $("left").textContent = Math.max(0, Math.ceil(state.left));
+  $("rack").textContent = state.rack.map(function (r) { return FACES[r.bread]; }).join(", ") || "empty";
+  $("orders").replaceChildren.apply($("orders"), state.orders.map(function (o) { return el("span", { className: "card", textContent: FACES[o.bread] + " " + Math.ceil(o.left) + "s" }); }));
+  slots("shelves", state.shelves, "shelf", function (i) { if (!rules.bake(state, i)) note("Both ovens are full."); draw(); }, "shelf");
+  slots("ovens", state.ovens, "oven", function (i) { rules.serve(state, i); draw(); }, "oven");
+}
+function step(dt) {
+  if (!going) return;
+  rules.step(state, dt);
+  if (!state.over) return;
+  going = false; $("pause").disabled = true; keepBest(state.earned); note((state.hearts > 0 ? "Dawn. " : "Closed early. ") + state.served + " served.");
+}
+Object.keys(rules.BREADS).forEach(function (b) {
+  $("mix").append(el("button", { textContent: "Mix " + FACES[b], onclick: function () { if (!going) return; note(rules.mix(state, b) ? "" : "The shelves are full."); draw(); } }));
+});
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); going = true; $("pause").disabled = false; $("pause").textContent = "Pause"; note(""); });
+$("pause").addEventListener("click", function () { going = !going; this.textContent = going ? "Pause" : "Resume"; });
+showBest().then(function () { run(step, draw); ready(); });
+</script>

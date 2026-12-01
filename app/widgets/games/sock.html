@@ -1,0 +1,38 @@
+<p class="small">Jump pegs and baskets (up, space or tap the top). Duck under birds (down or tap the bottom).</p>
+<canvas id="board" width="480" height="220" role="img" aria-label="A sock running along a washing line"></canvas>
+<div class="row pad"><button data-hold="up">Jump</button><button data-hold="down">Duck</button><button id="again">New run</button></div>
+<p class="center">Distance <b id="score">0</b> · Best <b id="best">0</b></p>
+<script>
+var LINE_Y = 175, ctx = $("board").getContext("2d"), state = rules.start(anySeed()), going = false;
+function wanted() {
+  var p = input.pointer, keys = input.keys;
+  return { up: keys.up || keys.act || (p && p.y < 110), down: keys.down || (p && p.y >= 110) };
+}
+function step(dt) {
+  var want = wanted();
+  if (!going) { going = !state.over && (want.up || want.down); return; }
+  rules.step(state, want, dt);
+  if (state.over) { going = false; keepBest(rules.score(state)); note("Caught! Press New run."); }
+}
+function drawThing(t) {
+  var kind = rules.KINDS[t.kind], x = t.x - state.x;
+  if (t.kind === "bird") { disc(ctx, x + 13, LINE_Y - 42, 13, "#f2b544"); box(ctx, x - 4, LINE_Y - 44, 8, 4, "#e2602c"); return; }
+  box(ctx, x, LINE_Y - kind.high, kind.w, kind.high, t.kind === "peg" ? "#c9a06c" : "#8d6b48");
+}
+function drawSock() {
+  var tall = state.duck ? rules.SHORT : rules.TALL, top = LINE_Y - state.y - tall, x = rules.SOCK_X;
+  box(ctx, x, top, rules.SOCK_W - 6, tall, "#ef6f8f"); box(ctx, x, top + tall - 12, rules.SOCK_W, 12, "#ef6f8f"); box(ctx, x, top, rules.SOCK_W - 6, 6, "#fff");
+  disc(ctx, x + 11, top + 12, 2.5, "#222");
+}
+function draw() {
+  ctx.clearRect(0, 0, 480, 220);
+  for (var i = 0; i < 6; i++) box(ctx, ((i * 110 - (calm ? 0 : state.x * 0.3)) % 660 + 660) % 660 - 110, 190, 80, 30, "#1c2338");
+  box(ctx, 0, LINE_Y, 480, 3, "#d8dbe8");
+  state.things.forEach(drawThing); drawSock();
+  if (!going && !state.over) words(ctx, "Jump to start", 240, 70, "#fff", 18);
+  $("score").textContent = rules.score(state);
+}
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); going = false; note(""); this.blur(); });
+listen($("board"));
+showBest().then(function () { run(step, draw); ready(); });
+</script>

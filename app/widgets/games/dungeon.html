@@ -1,0 +1,31 @@
+<p class="small">Each post is a room. Engage it, or spend focus to scroll past. Blurred posts hide what they are until you look twice. The feed has a bottom, at 30.</p>
+<div class="card" style="min-height:96px"><div class="small">Post <span id="depth">1</span> of 30</div><div id="post" style="font-size:18px;margin:6px 0"></div><div class="small" id="facts"></div></div>
+<div class="row pad" style="margin-top:8px"><button id="engage">Engage</button><button id="peek">Look twice (1)</button><button id="scroll">Scroll past (1)</button></div>
+<p class="center">❤ <b id="health"></b> · Focus <b id="focus"></b> · Wits <b id="attack"></b> · Armor <b id="armor"></b> · Gems <b id="gems"></b></p>
+<div class="row pad" id="shop"></div>
+<p class="center small" id="log" role="log"></p>
+<div class="row pad"><button id="again">Reopen the app</button><span>Best <b id="best">0</b></span></div>
+<script>
+var state = rules.start(anySeed()), ICON = { beast: "👹 ", gift: "🎁 ", rest: "🌅 ", trap: "🪤 ", boss: "👑 " };
+function facts(p) {
+  if (p.blurred) return "Can't make it out.";
+  return p.kind === "beast" || p.kind === "boss" ? "Hits for " + p.power + ", takes " + Math.ceil(p.hp / state.attack) + " of your blows" : p.kind === "trap" ? "Bait. Scroll on." : "Harmless.";
+}
+function draw() {
+  var p = state.post;
+  $("depth").textContent = state.depth; $("post").textContent = p.blurred ? "▒▒▒▒ ▒▒▒ ▒▒▒▒▒" : ICON[p.kind] + p.text; $("facts").textContent = facts(p);
+  ["health", "focus", "armor", "gems"].forEach(function (k) { $(k).textContent = Math.max(0, Math.round(state[k])); });
+  $("attack").textContent = state.attack; $("log").textContent = state.log;
+  $("engage").disabled = state.over; $("peek").disabled = !rules.canPeek(state); $("scroll").disabled = !rules.canScroll(state);
+  [].forEach.call($("shop").children, function (b) { b.disabled = state.over || rules.SHOP[b.dataset.item].cost > state.gems; });
+}
+function act(name) {
+  rules[name](state); draw();
+  if (!state.over) return;
+  keepBest(rules.score(state)); note(state.won ? "You reached the bottom. You put the phone down." : "The feed got you at post " + state.depth + ".");
+}
+["engage", "peek", "scroll"].forEach(function (name) { $(name).addEventListener("click", act.bind(null, name)); });
+Object.keys(rules.SHOP).forEach(function (id) { var b = el("button", { textContent: rules.SHOP[id].text + " (" + rules.SHOP[id].cost + ")", onclick: function () { rules.buy(state, id); draw(); } }); b.dataset.item = id; $("shop").append(b); });
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); note(""); draw(); });
+showBest().then(function () { draw(); ready(); });
+</script>

@@ -1,0 +1,42 @@
+<p class="small">Spend dew to play cards. Cut the weed to nothing; mulch blocks its bite this turn. Beat ten weeds, taking a card after each.</p>
+<div class="card" style="margin-bottom:8px"><div class="row"><b id="weed" class="grow"></b><span id="intent"></span></div><progress id="hp" style="width:100%" aria-label="Weed health"></progress><div class="small" id="marks"></div></div>
+<div id="hand" class="row pad"></div>
+<div class="row pad"><button id="end">End turn</button><button id="again">New garden</button></div>
+<p class="center">You <b id="health"></b> ❤ · Mulch <b id="mulch"></b> · Dew <b id="energy"></b> · Weeds pulled <b id="fight"></b> of 10 · Best <b id="best">0</b></p>
+<script>
+var state = rules.start(anySeed());
+function says(c) {
+  var out = [];
+  if (c.cut) out.push("cut " + c.cut + (c.hits ? " ×" + c.hits : ""));
+  ["mulch", "thorns", "rot", "heal", "draw", "weak"].forEach(function (k) { if (c[k]) out.push(k + " " + c[k]); });
+  if (c.dew) out.push("+" + c.dew + " dew");
+  if (c.once) out.push("once a fight");
+  return out.join(", ");
+}
+function card(id, act, off) {
+  var c = rules.CARDS[id];
+  return el("button", { className: "card", disabled: off, onclick: act, style: "width:104px;min-height:78px" }, el("b", { textContent: c.name + " (" + c.cost + ")" }), el("div", { className: "small", textContent: says(c) }));
+}
+function hand() {
+  if (state.over) return [];
+  if (state.offers) return state.offers.map(function (id) { return card(id, function () { rules.choose(state, id); note(""); draw(); }, false); }).concat(el("button", { textContent: "Take nothing", onclick: function () { rules.choose(state, null); note(""); draw(); } }));
+  return state.hand.map(function (id, i) { return card(id, function () { rules.play(state, i); after(); }, !rules.canPlay(state, i)); });
+}
+function draw() {
+  var w = state.weed, hurt = rules.hurtOf(state);
+  $("weed").textContent = w.name + " " + Math.max(0, w.hp) + "/" + w.max; $("hp").max = w.max; $("hp").value = Math.max(0, w.hp);
+  $("intent").textContent = state.over || state.offers ? "" : hurt ? "⚔ " + hurt + " next" : "🌱 " + state.intent.text;
+  $("marks").textContent = "Rot " + w.rot + " · Weak " + w.weak + " · Roots " + w.grow + " · Your thorns " + state.thorns;
+  $("hand").replaceChildren.apply($("hand"), hand());
+  $("end").disabled = state.over || Boolean(state.offers);
+  $("health").textContent = Math.max(0, state.health); $("mulch").textContent = state.mulch; $("energy").textContent = state.energy; $("fight").textContent = state.fight;
+}
+function after() {
+  if (state.over) { keepBest(state.fight); note(state.won ? "The garden is yours." : "Overgrown at " + state.weed.name + "."); }
+  else if (state.offers) note("Pulled! Take one card.");
+  draw();
+}
+$("end").addEventListener("click", function () { rules.endTurn(state); after(); });
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); note(""); draw(); });
+showBest().then(function () { draw(); ready(); });
+</script>

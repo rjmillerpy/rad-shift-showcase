@@ -1,0 +1,37 @@
+<p class="small">Tap mirrors to turn them. Prisms also let light straight through. Light every window 🪟.</p>
+<div class="row"><b id="name" class="grow"></b><span>Turns <b id="moves">0</b></span></div>
+<div id="cells" class="grid" style="background:#1b2036;padding:6px;border-radius:10px"></div>
+<div class="row pad"><button id="next">New street</button><button id="show">Show answer</button></div>
+<p class="center small">Streets lit <b id="lit">0</b></p>
+<script>
+var state, level = 0, done = 0, showed = false, NAMES = ["Alley", "Lane", "Street", "Avenue", "Boulevard"];
+function face(i) {
+  var c = state.cells[i];
+  if (c.kind === "mirror") return c.turned ? "╲" : "╱";
+  if (c.kind === "prism") return c.turned ? "◣" : "◢";
+  return state.windows.indexOf(i) >= 0 ? "🪟" : "";
+}
+function draw() {
+  var lit = rules.trace(state);
+  [].forEach.call($("cells").children, function (b, i) {
+    var c = state.cells[i], window_ = state.windows.indexOf(i) >= 0;
+    b.textContent = i === state.lampY * rules.N && !face(i) ? "🔦" : face(i);
+    b.style.background = c.kind === "wall" ? "#6a7090" : lit.has(i) ? (window_ ? "#ffd166" : "#75682f") : "#262c48";
+    b.style.color = "#fff"; b.style.border = i === state.lampY * rules.N ? "2px solid #ffd166" : "0";
+    b.disabled = state.won || !/mirror|prism/.test(c.kind);
+    b.ariaLabel = (c.kind === "empty" ? (window_ ? "window" : "street") : c.kind) + (lit.has(i) ? ", lit" : "");
+  });
+  $("moves").textContent = state.moves; $("name").textContent = NAMES[level]; $("lit").textContent = done;
+}
+function fresh() { state = rules.start(anySeed(), level); showed = false; draw(); }
+function tap(i) {
+  if (!rules.turn(state, i)) return;
+  if (state.won) { done += showed ? 0 : 1; level = Math.min(rules.LEVELS - 1, showed ? level : level + 1); save("done", done); note("Every window is lit."); }
+  draw();
+}
+$("cells").style.gridTemplateColumns = "repeat(" + rules.N + ",1fr)";
+for (var i = 0; i < rules.N * rules.N; i++) $("cells").append(el("button", { onclick: tap.bind(null, i) }));
+$("next").addEventListener("click", function () { note(""); fresh(); });
+$("show").addEventListener("click", function () { showed = true; rules.reveal(state); note("Here's one way."); draw(); });
+load("done", 0).then(function (n) { done = n; level = Math.min(rules.LEVELS - 1, n); fresh(); ready(); });
+</script>

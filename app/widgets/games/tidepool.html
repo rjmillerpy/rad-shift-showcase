@@ -1,0 +1,35 @@
+<p class="small">Snails graze algae. Crabs eat snails. Stars eat both. Each tide, add some, move some out, or just watch. Keep all four in their green bands for 18 tides running, within 60. You have 10 nudges.</p>
+<canvas id="board" width="480" height="170" role="img" aria-label="Population history"></canvas>
+<ul id="list"></ul>
+<div class="row pad"><button id="watch">Just watch</button><button id="again">New pool</button></div>
+<p class="center">Tide <b id="tide">0</b> of 60 · Steady <b id="steady">0</b> of 18 · Nudges <b id="nudges">10</b> · Best <b id="best">0</b></p>
+<script>
+var FACES = { algae: "🌿 Algae", snail: "🐌 Snails", crab: "🦀 Crabs", star: "⭐ Stars" }, TINT = { algae: "#7ed491", snail: "#e0b36b", crab: "#ef7a6b", star: "#b59cff" };
+var ctx = $("board").getContext("2d"), state = rules.start(anySeed());
+function chart() {
+  ctx.clearRect(0, 0, 480, 170);
+  rules.KINDS.forEach(function (k) {
+    var top = rules.BAND[k][1] * 1.6; ctx.strokeStyle = TINT[k]; ctx.lineWidth = 2; ctx.beginPath();
+    state.history.forEach(function (h, i) { var x = 8 + i * 7.8, y = 164 - Math.min(1, h[k] / top) * 156; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.stroke();
+  });
+  if (!state.history.length) words(ctx, "The pool's history appears here", 240, 88, "#cfd4ea", 15);
+}
+function row(k) {
+  var band = rules.BAND[k], ok = rules.inBand(state, k);
+  function nudge(sign, label) { return el("button", { textContent: label, ariaLabel: (sign > 0 ? "Add " : "Move out ") + k, disabled: !rules.canNudge(state), onclick: next.bind(null, { kind: k, sign: sign }) }); }
+  return el("li", {}, el("span", { className: "grow", textContent: FACES[k], style: "border-left:5px solid " + TINT[k] + ";padding-left:6px" }), el("b", { className: ok ? "up" : "down", textContent: state.pool[k].toFixed(0) }), el("span", { className: "small", textContent: "keep " + band[0] + " to " + band[1] }), nudge(-1, "−"), nudge(1, "+"));
+}
+function draw() {
+  $("list").replaceChildren.apply($("list"), rules.KINDS.map(row)); chart();
+  $("tide").textContent = state.tide; $("steady").textContent = state.steady; $("nudges").textContent = state.nudges; $("watch").disabled = state.over;
+}
+function next(act) {
+  rules.tide(state, act); draw();
+  if (!state.over) return;
+  keepBest(rules.score(state)); note(state.won ? "The pool holds steady." : rules.dead(state) ? "One kind died out." : "Sixty tides and still unsettled.");
+}
+$("watch").addEventListener("click", next.bind(null, null));
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); note(""); draw(); });
+showBest().then(function () { draw(); ready(); });
+</script>

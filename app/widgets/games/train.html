@@ -1,0 +1,53 @@
+<p class="small">Pick a gun, then a mount on a car (tap again to improve it). Lose the engine (front car) or three cars and the line is lost.</p>
+<canvas id="board" width="480" height="230" role="img" aria-label="A train with gun mounts, raiders approaching from both sides"></canvas>
+<div class="row pad" id="guns"></div>
+<div class="grid" id="mounts" style="grid-template-columns:repeat(5,1fr)"></div>
+<div class="row pad"><button id="wave">Send wave 1</button><button id="again">New journey</button></div>
+<p class="center">Scrap <b id="cash">100</b> · Wave <b id="count">0</b> of 10 · Best <b id="best">0</b></p>
+<script>
+var ctx = $("board").getContext("2d"), state = rules.start(anySeed()), chosen = "bolt", ICONS = { bolt: "🏹", mortar: "💣", frost: "❄️" }, SIZES = { scout: 6, brute: 10, swarm: 4 };
+function carX(i) { return 56 + i * 92; }
+function rowY(lane, far) { return lane === 0 ? 95 - far * 0.85 : 135 + far * 0.85; }
+function mountLabel(c, lane) {
+  var gun = state.cars[c].guns[lane], price = rules.cost(state, c, lane, chosen), text = gun ? ICONS[gun.kind] + gun.level : "+" + ICONS[chosen];
+  return text + (price === Infinity ? "" : " " + price);
+}
+function buttons() {
+  [0, 1].forEach(function (lane) { for (var c = 0; c < rules.CARS; c++) {
+    var b = $("mounts").children[lane * rules.CARS + c], text = mountLabel(c, lane);
+    if (b.textContent !== text) b.textContent = text;
+    b.disabled = state.over || state.cars[c].hp <= 0 || rules.cost(state, c, lane, chosen) > state.cash;
+  } });
+  $("cash").textContent = Math.floor(state.cash); $("count").textContent = state.wave;
+  $("wave").disabled = state.fighting || state.over; $("wave").textContent = "Send wave " + Math.min(rules.WAVES, state.wave + 1);
+}
+var told = false;
+function step(dt) {
+  rules.step(state, dt);
+  if (!state.over || told) return;
+  told = true; keepBest(state.won ? rules.WAVES : state.wave - 1); note(state.won ? "The last train is out!" : "The line is lost at wave " + state.wave + ".");
+}
+function draw() {
+  box(ctx, 0, 0, 480, 230, "#3a3226"); box(ctx, 0, 100, 480, 4, "#6d5d48"); box(ctx, 0, 126, 480, 4, "#6d5d48");
+  state.cars.forEach(function (car, i) {
+    box(ctx, carX(i) - 38, 96, 76, 38, car.hp <= 0 ? "#241f18" : i ? "#7c4f4f" : "#4f6f7c");
+    box(ctx, carX(i) - 34, 112, 68 * car.hp / rules.CAR_HP, 6, "#8ed081");
+    car.guns.forEach(function (g, lane) { if (g) words(ctx, ICONS[g.kind], carX(i), lane ? 136 : 108, "#fff", 14); });
+  });
+  state.raiders.forEach(function (r) { disc(ctx, carX(r.car), rowY(r.lane, r.far), SIZES[r.kind], r.slow > 0 ? "#9ad0ff" : "#e2602c"); });
+  ctx.strokeStyle = "#fff3a0"; ctx.lineWidth = 2;
+  state.shots.forEach(function (s) { ctx.beginPath(); ctx.moveTo(carX(s.car), s.lane ? 134 : 96); ctx.lineTo(carX(s.to), rowY(s.lane, s.far)); ctx.stroke(); });
+  buttons();
+}
+Object.keys(rules.GUNS).forEach(function (kind) {
+  $("guns").append(el("button", { textContent: ICONS[kind] + " " + kind, ariaPressed: String(kind === chosen), onclick: function () {
+    chosen = kind; [].forEach.call($("guns").children, function (b) { b.ariaPressed = String(b === this); b.classList.toggle("on", b === this); }, this);
+  } }));
+});
+$("guns").children[0].classList.add("on");
+[0, 1].forEach(function (lane) { for (var c = 0; c < rules.CARS; c++) $("mounts").append(el("button", { ariaLabel: (lane ? "Lower" : "Upper") + " mount, car " + (c + 1), style: "font-size:12px;aspect-ratio:auto;min-height:40px" })); });
+[].forEach.call($("mounts").children, function (b, i) { b.onclick = function () { rules.build(state, i % rules.CARS, Math.floor(i / rules.CARS), chosen); }; });
+$("wave").addEventListener("click", function () { rules.nextWave(state); });
+$("again").addEventListener("click", function () { state = rules.start(anySeed()); told = false; note(""); });
+showBest().then(function () { run(step, draw); ready(); });
+</script>

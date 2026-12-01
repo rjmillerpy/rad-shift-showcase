@@ -5,12 +5,11 @@ it. Web gadgets call only the hosts in security.DATA_HOSTS, from the viewer's
 browser, with no key; each names its source as that source's terms ask.
 """
 
-from html import escape
 from pathlib import Path
 
+from .catalog_page import catalog_page
+
 _FOLDER = Path(__file__).parent / "gadgets"
-_CSS = (_FOLDER / "_common.css").read_text()
-_JS = (_FOLDER / "_common.js").read_text()
 
 _HEIGHT = 480  # pixels; the store page scrolls past it
 
@@ -45,21 +44,6 @@ _GADGETS: list[tuple[str, str, str, str]] = [
 ]
 
 
-def _page(title: str, fragment: str) -> str:
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{escape(title)}</title>
-<style>
-{_CSS}</style></head>
-<body>
-<h1>{escape(title)}</h1>
-<script>
-{_JS}</script>
-<p id="note" role="status"></p>
-{fragment}</body></html>"""
-
-
 GADGET_WIDGETS: list[dict] = [
     {
         "key": f"gadget-{name}",
@@ -69,7 +53,7 @@ GADGET_WIDGETS: list[dict] = [
         "icon_emoji": emoji,
         "tags": ["gadget", name],
         "default_height": _HEIGHT,
-        "code": _page(title, (_FOLDER / f"{name}.html").read_text()),
+        "code": catalog_page(title, (_FOLDER / f"{name}.html").read_text()),
     }
     for name, title, emoji, description in _GADGETS
 ]

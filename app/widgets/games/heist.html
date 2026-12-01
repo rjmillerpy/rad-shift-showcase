@@ -1,0 +1,40 @@
+<p class="small">Today's room is the same for everyone. You step, then guards step. Stay out of the red. Take 💎 and get back to 🚪.</p>
+<div id="cells" class="grid" role="img" aria-label="The room"></div>
+<div class="row pad"><button data-go="left">◀</button><button data-go="up">▲</button><button data-go="wait">Wait</button><button data-go="down">▼</button><button data-go="right">▶</button><button id="again">Retry</button></div>
+<p class="center">Steps <b id="steps">0</b> · Fewest possible <b id="par"></b> · Your best today <b id="mine">none</b></p>
+<script>
+var state = null, day = daySeed(), mine = null;
+function cellText(x, y) {
+  if (state.x === x && state.y === y) return "🦝";
+  if (rules.guardsAt(state.level, state.time).some(function (g) { return g.x === x && g.y === y; })) return "💂";
+  if (!state.gem && state.level.gem.x === x && state.level.gem.y === y) return "💎";
+  return rules.DOOR.x === x && rules.DOOR.y === y ? "🚪" : "";
+}
+function draw() {
+  var seen = rules.watched(state.level, state.time), next = rules.watched(state.level, state.time + 1);
+  [].forEach.call($("cells").children, function (cell, i) {
+    var text = cellText(i % rules.N, Math.floor(i / rules.N));
+    if (cell.textContent !== text) cell.textContent = text;
+    cell.style.background = state.level.walls.has(i) ? "#4a5070" : seen.has(i) ? "#f2a097" : next.has(i) ? "#fbe3df" : "#eef0f7";
+  });
+  $("steps").textContent = state.time; $("par").textContent = state.par; $("mine").textContent = mine === null ? "none" : mine;
+}
+function go(name) {
+  if (!rules.move(state, name)) return;
+  if (state.won) {
+    if (mine === null || state.time < mine) { mine = state.time; save("day", { day: day, steps: mine }); }
+    note("Out clean in " + state.time + " steps" + (state.time === state.par ? ", the fewest possible!" : "."));
+  } else if (state.over) note("Spotted! Press Retry.");
+  draw();
+}
+$("cells").style.gridTemplateColumns = "repeat(" + rules.N + ",1fr)";
+for (var i = 0; i < rules.N * rules.N; i++) $("cells").append(el("div", { className: "center", style: "aspect-ratio:1;border-radius:4px;font-size:18px;overflow:hidden" }));
+document.querySelectorAll("[data-go]").forEach(function (b) { b.addEventListener("click", function () { go(b.dataset.go); }); });
+addEventListener("keydown", function (event) {
+  var name = KEY_NAMES[event.key];
+  if (!name || (name === "act" && event.target.tagName === "BUTTON")) return;
+  event.preventDefault(); go(name === "act" ? "wait" : name);
+});
+$("again").addEventListener("click", function () { state = rules.again(state); note(""); draw(); });
+load("day", null).then(function (saved) { if (saved && saved.day === day) mine = saved.steps; state = rules.start(day); draw(); ready(); });
+</script>
