@@ -1,7 +1,8 @@
 """RadShift's own widgets, published to the store (product roadmap, Phase 4).
 
 Run on every start (scripts/prepare_db.py), so a new or edited widget ships
-with the code. A widget that fails the security scan is never published.
+with the code. A widget that fails the security scan is never published, and one
+with anything flagged waits for an admin, like everyone else's.
 An admin's decision stands: one that was suspended or rejected stays that way.
 """
 
@@ -68,12 +69,12 @@ def _publish(entry: dict, widget: Widget | None, author_id: int, db: Session) ->
     for field in _COPIED_FIELDS:
         setattr(widget, field, entry[field])
     widget.updated_at = now  # type: ignore[assignment]
-    passed = scan_widget(widget)["passed"]
-    if not passed:
+    scan = scan_widget(widget)
+    if not scan["passed"]:
         widget.status = "rejected"  # type: ignore[assignment]
         logger.error("Catalog widget %s failed the security scan", entry["key"])
-    elif widget.reviewed_by is None:  # no admin has ruled on it
-        widget.status = "approved"
+    elif widget.reviewed_by is None or widget.status == "approved":
+        widget.status = "submitted" if scan["issues"] else "approved"  # type: ignore[assignment]
     widget.html_output = compile_widget(widget)  # type: ignore[assignment]
     return True
 

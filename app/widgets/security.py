@@ -33,6 +33,15 @@ _ALLOWED_FETCH = (
     r"(?:localhost|127\.0\.0\.1)(?::\d+)?/|(?:" + "|".join(map(re.escape, DATA_HOSTS)) + ")/"
 )
 
+# import("https://..."), import(name), import("a" + b), and import ... from "https://...".
+# Not Go's import ("fmt") or Python's from x import (a, b): both are widget languages.
+_DYNAMIC_IMPORT = (
+    r"\bimport\s*\(\s*(?:['\"](?:https?:|data:|blob:|[/\\.])|['\"][^'\"\n]*['\"]\s*\+|`)"
+    r"|(?:(?<!\w )|(?<=await )|(?<=return )|(?<=void ))\bimport\s*\(\s*[a-z_$]"
+    r"|\bimport\b[^;\n]*['\"]\s*(?:https?:)?//"
+    r"|\bimportScripts\s*\("
+)
+
 # Each rule: (name, description, regex_pattern, severity: "critical"|"high"|"medium"|"low")
 SCAN_RULES: list[tuple[str, str, str, str]] = [
     # Critical - immediate rejection
@@ -50,8 +59,28 @@ SCAN_RULES: list[tuple[str, str, str, str]] = [
     (
         "fetch_external",
         "Fetching from unknown external domains",
-        rf"fetch\s*\(\s*['\"]https?://(?!{_ALLOWED_FETCH})",
+        # "//host" and "/\\host" go to another site too, and so does "https:host".
+        rf"fetch\s*\(\s*['\"`]\s*(?:https?:(?!//(?:{_ALLOWED_FETCH}))|[/\\]{{2}})",
         "high",
+    ),
+    (
+        "dynamic_import",
+        "Loading a module from an address",
+        _DYNAMIC_IMPORT,
+        "high",
+    ),
+    (
+        "script_element",
+        "Adding a script tag from code",
+        r"createElement(?:NS)?\s*\([^)]*['\"`]script['\"`]",
+        "high",
+    ),
+    ("webassembly", "Compiled code, which this scan can't read", r"\bWebAssembly\b", "high"),
+    (
+        "fetch_unreadable_address",
+        "Fetching an address this scan can't read",
+        r"(?<!def )(?<!function )\bfetch\s*\(\s*(?:[^'\"`\s)]|['\"`](?!\s*(?:https?:|[/\\.])))",
+        "medium",
     ),
     (
         "websocket_external",
@@ -155,27 +184,18 @@ def _scan_single_rule(
 
     Returns a list of issue dicts for each match found.
     """
-    issues: list[dict] = []
-    lines = code.split("\n")
-
     try:
         compiled = re.compile(pattern, re.IGNORECASE)
     except re.error as exc:
         logger.warning("Invalid regex pattern for rule %s: %s", name, exc)
-        return issues
+        return []
 
-    for line_num, line in enumerate(lines, start=1):
-        if compiled.search(line):
-            issues.append(
-                {
-                    "rule": name,
-                    "description": description,
-                    "severity": severity,
-                    "line": line_num,
-                }
-            )
-
-    return issues
+    # The whole text, not line by line: a call split over two lines still matches.
+    lines = sorted({code.count("\n", 0, hit.start()) + 1 for hit in compiled.finditer(code)})
+    return [
+        {"rule": name, "description": description, "severity": severity, "line": line}
+        for line in lines
+    ]
 
 
 def _calculate_score(issues: list[dict]) -> int:

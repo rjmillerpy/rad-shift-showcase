@@ -23,12 +23,16 @@ async function save(key, value) {
   try { await radshift.storage.set(key, value); } catch (error) { note("Not saved: " + error.message); }
 }
 
+// A data source that never answers is given up on. No retry: it would spend the source's limit.
+var FETCH_TIMEOUT_MS = 10000;
+function inTime() { return { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }; }
+
 async function asJson(request) {
   var response;
   try { response = await request; } catch (error) { throw new Error("Couldn't reach the data source."); }
   if (response.status === 429) throw new Error("Too many requests. Try again in a minute.");
   if (!response.ok) throw new Error("The data source isn't answering (" + response.status + ").");
-  return response.json();
+  try { return await response.json(); } catch (error) { throw new Error("The data source's answer was cut short."); }
 }
 
 function today() {

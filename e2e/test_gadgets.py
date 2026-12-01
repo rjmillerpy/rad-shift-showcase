@@ -235,3 +235,14 @@ def test_pixels_draws_and_saves(gadget):
 def test_a_source_that_refuses_is_explained(gadget, name):
     page = gadget(name, status=429)
     expect(page.locator("#note")).to_have_text("Too many requests. Try again in a minute.")
+
+
+@pytest.mark.parametrize("name", ["weather", "market", "scores", "currency", "iss", "quakes"])
+def test_a_source_that_never_answers_is_given_up_on(page: Page, name):
+    """Regression: with no timeout the gadget hung with no message (seen live 2026-12-01)."""
+    page.route(re.compile(r"^https://"), lambda route: None)
+    quick = CODE[name].replace("FETCH_TIMEOUT_MS = 10000", "FETCH_TIMEOUT_MS = 200")
+    assert quick != CODE[name]
+    page.set_content(quick.replace("<head>", "<head>" + STORAGE.replace("__SAVED__", "{}")))
+    expect(page.locator("#note")).to_have_text("Couldn't reach the data source.")
+    expect(page.locator("body")).to_have_attribute("data-ready", "yes")

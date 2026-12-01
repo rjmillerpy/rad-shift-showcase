@@ -15,7 +15,7 @@ function draw() {
 }
 async function update() {
   try {
-    var iss = await asJson(fetch("https://api.wheretheiss.at/v1/satellites/25544"));
+    var iss = await asJson(fetch("https://api.wheretheiss.at/v1/satellites/25544", inTime()));
     trail = trail.concat([[iss.longitude, iss.latitude]]).slice(-120); draw();
     $("where").textContent = Math.abs(iss.latitude).toFixed(1) + "°" + (iss.latitude < 0 ? "S" : "N") + ", " + Math.abs(iss.longitude).toFixed(1) + "°" + (iss.longitude < 0 ? "W" : "E");
     $("speed").textContent = Math.round(iss.altitude) + " km up, at " + Math.round(iss.velocity).toLocaleString() + " km/h, in " + (iss.visibility === "daylight" ? "daylight" : "darkness");

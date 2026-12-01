@@ -8,7 +8,7 @@ var SKIES = [[0, "Clear"], [3, "Partly cloudy"], [48, "Fog"], [57, "Drizzle"], [
 function sky(code) { return (SKIES.find(function (s) { return code <= s[0]; }) || [0, "Unknown"])[1]; }
 
 async function show(place) {
-  var data = await asJson(fetch("https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=5&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&latitude=" + place.latitude + "&longitude=" + place.longitude));
+  var data = await asJson(fetch("https://api.open-meteo.com/v1/forecast?timezone=auto&forecast_days=5&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&latitude=" + place.latitude + "&longitude=" + place.longitude, inTime()));
   $("now").textContent = Math.round(data.current.temperature_2m) + "°C " + sky(data.current.weather_code);
   $("place").textContent = place.name;
   $("days").replaceChildren.apply($("days"), data.daily.time.map(function (day, i) {
@@ -22,7 +22,7 @@ async function show(place) {
 $("find").addEventListener("submit", async function (event) {
   event.preventDefault();
   try {
-    var found = await asJson(fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent($("city").value)));
+    var found = await asJson(fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent($("city").value), inTime()));
     if (!found.results) return note("No city by that name.");
     var r = found.results[0];
     var place = { name: [r.name, r.country].filter(Boolean).join(", "), latitude: r.latitude, longitude: r.longitude };

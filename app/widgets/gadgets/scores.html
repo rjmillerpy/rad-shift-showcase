@@ -7,7 +7,7 @@ $("league").append.apply($("league"), LEAGUES.map(function (l) { return el("opti
 function side(game, where) { return game.competitions[0].competitors.find(function (c) { return c.homeAway === where; }); }
 async function show() {
   try {
-    var data = await asJson(fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + $("league").value + "/scoreboard"));
+    var data = await asJson(fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + $("league").value + "/scoreboard", inTime()));
     $("games").replaceChildren.apply($("games"), data.events.map(function (game) {
       var away = side(game, "away"), home = side(game, "home"), started = game.status.type.state !== "pre";
       var text = [away.team.abbreviation, started ? away.score : "", "at", home.team.abbreviation, started ? home.score : ""].filter(Boolean).join(" ");

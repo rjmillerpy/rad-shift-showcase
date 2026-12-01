@@ -5,7 +5,7 @@
 function ago(ms) { var m = Math.round((Date.now() - ms) / 60000); return m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; }
 async function update() {
   try {
-    var data = await asJson(fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson"));
+    var data = await asJson(fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson", inTime()));
     $("count").textContent = data.features.length;
     $("list").replaceChildren.apply($("list"), data.features.slice(0, 15).map(function (quake) {
       var p = quake.properties;

@@ -13,7 +13,7 @@ $("swap").addEventListener("click", function () {
   var from = $("from").value; $("from").value = $("to").value; $("to").value = from;
   save("pair", [$("from").value, $("to").value]); convert();
 });
-Promise.all([asJson(fetch("https://api.frankfurter.dev/v1/latest?base=USD")), load("pair", ["USD", "EUR"])]).then(function (got) {
+Promise.all([asJson(fetch("https://api.frankfurter.dev/v1/latest?base=USD", inTime())), load("pair", ["USD", "EUR"])]).then(function (got) {
   rates = Object.assign({ USD: 1 }, got[0].rates);
   Object.keys(rates).sort().forEach(function (code) { ["from", "to"].forEach(function (id) { $(id).append(el("option", { value: code, textContent: code })); }); });
   $("from").value = rates[got[1][0]] ? got[1][0] : "USD"; $("to").value = rates[got[1][1]] ? got[1][1] : "EUR";

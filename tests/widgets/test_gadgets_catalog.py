@@ -27,6 +27,11 @@ def test_they_call_only_reviewed_hosts_and_every_reviewed_host_is_used():
     assert set(re.findall(r'fetch\("https://([^/"]+)/', CODES)) == set(DATA_HOSTS)
 
 
+def test_every_fetch_has_a_timeout():
+    fetches = [line for line in CODES.splitlines() if 'fetch("https://' in line]
+    assert fetches and all("inTime()" in line for line in fetches)
+
+
 @pytest.mark.parametrize(
     "credit", ["Powered by CoinGecko", "Open-Meteo.com (CC BY 4.0)", "Frankfurter", "gold-api.com"]
 )

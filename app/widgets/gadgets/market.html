@@ -44,20 +44,20 @@ function draw() {
 function wanted(source) { return watch.filter(function (id) { return byId[id].source === source; }); }
 async function coins() {
   var ids = wanted("coin"); if (!ids.length) return;
-  var data = await asJson(fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&include_24hr_change=true&ids=" + ids.join(",")));
+  var data = await asJson(fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&include_24hr_change=true&ids=" + ids.join(","), inTime()));
   ids.forEach(function (id) { if (data[id]) prices[id] = { usd: data[id].usd, change: data[id].usd_24h_change }; });
 }
 async function metals() {
   // One at a time, over a second apart: gold-api.com bans several requests a second.
   for (var id of wanted("metal")) {
-    var data = await asJson(fetch("https://api.gold-api.com/price/" + id));
+    var data = await asJson(fetch("https://api.gold-api.com/price/" + id, inTime()));
     prices[id] = { usd: data.price }; draw();
     await new Promise(function (done) { setTimeout(done, 1200); });
   }
 }
 async function currencies() {
   var ids = wanted("fx"); if (!ids.length) return;
-  var data = await asJson(fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=" + ids.join(",")));
+  var data = await asJson(fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=" + ids.join(","), inTime()));
   ids.forEach(function (id) { if (data.rates[id]) prices[id] = { usd: 1 / data.rates[id] }; });
 }
 var COOLDOWN_MS = 30000;

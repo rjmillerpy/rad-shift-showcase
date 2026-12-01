@@ -59,6 +59,28 @@ def test_one_that_fails_the_scan_isnt_published_until_fixed(client, db_session, 
     assert len(client.get("/widgets").json()["widgets"]) == 1
 
 
+FLAGGED = '<script>document.createElement("script")</script>'
+
+
+def test_one_with_anything_flagged_waits_for_an_admin(client, db_session, monkeypatch):
+    monkeypatch.setattr(catalog, "CATALOG", [{**CATALOG[0], "code": FLAGGED}])
+    publish_catalog(db_session)
+    assert client.get("/widgets").json()["widgets"] == []
+    assert _widget(db_session, CATALOG[0]["title"]).status == "submitted"
+
+
+def test_an_approved_one_whose_new_version_is_flagged_goes_back_to_review(
+    client, db_session, create_user, monkeypatch
+):
+    publish_catalog(db_session)
+    widget = _widget(db_session, CATALOG[0]["title"])
+    widget.reviewed_by = create_user(username="admin", is_admin=True).id
+    db_session.commit()
+    monkeypatch.setattr(catalog, "CATALOG", [{**CATALOG[0], "code": FLAGGED}])
+    publish_catalog(db_session)
+    assert _widget(db_session, CATALOG[0]["title"]).status == "submitted"
+
+
 def test_nobody_can_sign_up_as_the_catalog():
     import re
 
