@@ -5,6 +5,7 @@ WebGL: the widget reads back a pixel it drew. State: a Redux-style store
 saves through radshift.storage, so the count survives a reload.
 """
 
+import re
 import uuid
 
 import httpx
@@ -76,7 +77,7 @@ def test_a_starter_made_on_the_create_page_works_once_published(
     page.get_by_role("button", name="State Store (Redux-style)").click()
     page.get_by_placeholder("Widget title...").fill(title)
     page.get_by_role("button", name="Save Draft").click()
-    page.wait_for_url("**/widgets/*[0-9]")
+    page.wait_for_url(re.compile(r"/widgets/\d+$"))
     approve_widget(int(page.url.rstrip("/").rsplit("/", 1)[1]))
 
     page.reload()
