@@ -9,8 +9,13 @@ import uuid
 
 import httpx
 import pytest
+from playwright.sync_api import Error as PlaywrightError
 
+from e2e import js_coverage
 from e2e.helpers import API_URL, TLS_CA, tls_verify, verification_token_for
+
+# The catalog JavaScript's line counts for this run (e2e/js_coverage.py).
+_JS_HITS: dict[str, js_coverage.Hits] = {}
 
 
 @pytest.fixture
@@ -56,3 +61,37 @@ def browser_context_args(browser_context_args: dict) -> dict:
     check instead; the API tests verify the certificate properly.
     """
     return {**browser_context_args, "ignore_https_errors": bool(TLS_CA)}
+
+
+@pytest.fixture(autouse=True)
+def js_coverage_of_page(request: pytest.FixtureRequest):
+    """With RADSHIFT_JS_COVERAGE set, records which catalog JavaScript lines the page ran."""
+    if js_coverage.report_path() is None or "page" not in request.fixturenames:
+        yield
+        return
+    page = request.getfixturevalue("page")
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Debugger.enable")  # needed to read each script's text back
+    cdp.send("Profiler.enable")
+    cdp.send("Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
+    yield
+    taken = cdp.send("Profiler.takePreciseCoverage")["result"]
+    scripts = []
+    for entry in taken:
+        try:
+            text = cdp.send("Debugger.getScriptSource", {"scriptId": entry["scriptId"]})
+        except PlaywrightError:  # a script the page has already dropped
+            continue
+        scripts.append((text["scriptSource"], entry["functions"]))
+    js_coverage.collect(_JS_HITS, js_coverage.source_files(), scripts)
+    cdp.detach()
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    path = js_coverage.report_path()
+    if path is None:
+        return
+    totals = js_coverage.unrun(js_coverage.source_files())
+    for file, hits in _JS_HITS.items():
+        js_coverage.merge(totals, file, hits)
+    path.write_text(js_coverage.to_lcov(totals))

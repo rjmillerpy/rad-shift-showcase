@@ -80,28 +80,33 @@ class PostResponse:
 
 
 # ── Response envelopes ─────────────────────────────────────────────────────
+#
+# The "# NOSONAR(python:S8978)" envelopes below hold PostResponse dataclasses.
+# Sonar asks each model to set revalidate_instances itself; FrozenModel already
+# sets it ("never": frozen, so nothing nested needs revalidating), and Sonar's
+# rule doesn't follow the inheritance.
 
 
-class PostPageResponse(FrozenModel):
+class PostPageResponse(FrozenModel):  # NOSONAR(python:S8978)
     """One page of a feed or search."""
 
     posts: list[PostResponse]
     has_more: bool
 
 
-class SavedPostsResponse(FrozenModel):
+class SavedPostsResponse(FrozenModel):  # NOSONAR(python:S8978)
     posts: list[PostResponse]
 
 
-class DraftsResponse(FrozenModel):
+class DraftsResponse(FrozenModel):  # NOSONAR(python:S8978)
     drafts: list[PostResponse]
 
 
-class SinglePostResponse(FrozenModel):
+class SinglePostResponse(FrozenModel):  # NOSONAR(python:S8978)
     post: PostResponse
 
 
-class RepliesResponse(FrozenModel):
+class RepliesResponse(FrozenModel):  # NOSONAR(python:S8978)
     replies: list[PostResponse]
 
 
@@ -170,7 +175,7 @@ class ChronicleSegment(FrozenModel):
     index: int | None = None
 
 
-class ChronicleResponse(FrozenModel):
+class ChronicleResponse(FrozenModel):  # NOSONAR(python:S8978)
     posts: list[PostResponse]
     segments: list[ChronicleSegment]
     page: int
@@ -184,7 +189,7 @@ class BranchResponse(FrozenModel):
     posts: int
 
 
-class BranchPageResponse(FrozenModel):
+class BranchPageResponse(FrozenModel):  # NOSONAR(python:S8978)
     """Your content branches (app/posts/branches.py) and a page of posts on them."""
 
     branches: list[BranchResponse]

@@ -213,3 +213,4 @@ caddy-root.crt
 
 # Test reports that CI jobs write (gitlab-ci-local copies artifacts back here)
 /reports/
+js-coverage.lcov

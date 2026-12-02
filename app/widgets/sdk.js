@@ -14,33 +14,32 @@
   var REQUEST = "radshift:storage";
   var RESULT = "radshift:storage:result";
   var TIMEOUT_MS = 10000;
-  var pending = {};
   var nextId = 0;
 
+  // Each call gets its own MessageChannel: the request goes to the page with
+  // one end of it, and the answer comes back on the other end, which only
+  // this call holds. No other window can answer, and the page never has to
+  // name this frame's origin (opaque in the sandbox) to reply.
   function call(op, key, value) {
     return new Promise(function (resolve, reject) {
       var id = ++nextId;
+      var channel = new MessageChannel();
       var timer = setTimeout(function () {
-        delete pending[id];
+        channel.port1.close();
         reject(new Error("radshift.storage: no answer from the page"));
       }, TIMEOUT_MS);
-      pending[id] = { resolve: resolve, reject: reject, timer: timer };
+      channel.port1.onmessage = function (event) {
+        var message = event.data;
+        if (!message || message.type !== RESULT || message.id !== id) return;
+        clearTimeout(timer);
+        channel.port1.close();
+        if (message.ok) resolve(message.value);
+        else reject(new Error(message.error));
+      };
       // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration - only RadShift pages may embed a widget (frame-ancestors, views.py)
-      window.parent.postMessage({ type: REQUEST, id: id, op: op, key: key, value: value }, "*");
+      window.parent.postMessage({ type: REQUEST, id: id, op: op, key: key, value: value }, "*", [channel.port2]);
     });
   }
-
-  // nosemgrep: javascript.browser.security.insufficient-postmessage-origin-validation.insufficient-postmessage-origin-validation - only the parent window is answered (event.source), and only RadShift may be it
-  window.addEventListener("message", function (event) {
-    var message = event.data;
-    if (event.source !== window.parent || !message || message.type !== RESULT) return;
-    var request = pending[message.id];
-    if (!request) return;
-    delete pending[message.id];
-    clearTimeout(request.timer);
-    if (message.ok) request.resolve(message.value);
-    else request.reject(new Error(message.error));
-  });
 
   window.radshift = window.radshift || {};
   window.radshift.storage = {
