@@ -23,6 +23,7 @@ FEED_MODES = frozenset(
         "mosaic",
         "ledger",
         "amble",
+        "newspaper",
         "post",
         "profile",
         "search",
