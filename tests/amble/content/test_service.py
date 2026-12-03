@@ -148,3 +148,21 @@ def test_cursor_advances_and_signals_more(
     )
     assert len(second.posts) == 1
     assert second.next_cursor is None
+
+
+def test_posts_carry_their_safety_labels(db_session, create_user, create_post) -> None:
+    """The dialogue hides a warned post and labels an AI one, like every mode."""
+    override_bindings({"shopkeeper": _persistent_config("shopkeeper", ["labelled"])})
+    author = create_user(username="labelled")
+    viewer = create_user(username="viewer_labels")
+    warned = create_post(user=author, text="warned")
+    warned.content_warning = "spiders"
+    made = create_post(user=author, text="made")
+    made.ai_label = "author"
+    db_session.commit()
+
+    posts = {p.text: p for p in next_posts_for_entity(db_session, viewer, "shopkeeper", None).posts}
+    assert posts["warned"].content_warning == "spiders"
+    assert posts["warned"].ai_label is None
+    assert posts["made"].ai_label == "author"
+    assert posts["made"].content_warning is None

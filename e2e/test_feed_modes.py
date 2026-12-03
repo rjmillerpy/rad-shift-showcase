@@ -48,3 +48,19 @@ def test_newspaper_fits_a_phone_screen(page: Page, api: httpx.Client, verified_u
 def test_the_home_page_offers_newspaper(page: Page) -> None:
     page.goto("/")
     expect(page.get_by_text("Newspaper")).to_be_visible()
+
+
+def test_a_warned_post_shows_only_its_warning_in_agora(
+    page: Page, api: httpx.Client, verified_user: dict
+) -> None:
+    """Content warnings hold in a mode that lists posts by hand (Phase 5 safety audit)."""
+    hidden = f"Hidden words {uuid.uuid4().hex[:6]}"
+    headers = {"Authorization": f"Bearer {verified_user['access_token']}"}
+    api.post(
+        "/posts/add", data={"text": hidden, "content_warning": "spiders"}, headers=headers
+    ).raise_for_status()
+
+    _sign_in(page, verified_user["access_token"])
+    page.goto("/agora")
+    expect(page.get_by_text("Content warning: spiders").first).to_be_visible()
+    expect(page.get_by_text(hidden)).to_have_count(0)

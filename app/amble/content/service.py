@@ -265,6 +265,9 @@ def _to_amble_post(post: PostResponse, source_id: int) -> AmblePost:
         saves=post.saves,
         liked_by_me=post.liked_by_me,
         reposted_by_me=bool(post.reposted_by_me),
+        content_warning=post.content_warning,
+        ai_label=post.ai_label,
+        community_note=post.community_note,
     )
 
 

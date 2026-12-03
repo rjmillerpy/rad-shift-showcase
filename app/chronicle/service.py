@@ -3,7 +3,7 @@
 import json
 import logging
 from collections.abc import Iterator
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 from sqlalchemy.orm import Session
 
@@ -66,6 +66,18 @@ def _batches(posts: list[PostResponse]) -> Iterator[tuple[int, list[PostResponse
         yield batch_start, posts[batch_start : batch_start + CHRONICLE_BATCH_SIZE]
 
 
+def for_narration(batch: list[PostResponse]) -> list[PostResponse]:
+    """The batch as the narrator may see it: a post with a content warning is
+    only its warning, so the story can't retell what readers chose not to see.
+    The chapter still shows the post itself, behind its warning."""
+    return [
+        replace(post, text=f"[Not shown: content warning ({post.content_warning})]")
+        if post.content_warning
+        else post
+        for post in batch
+    ]
+
+
 def _parse_or_fallback(raw: str, batch: list[PostResponse]) -> list[dict]:
     if raw:
         parsed = parse_chronicle_segments(raw, len(batch))
@@ -104,7 +116,9 @@ def generate_chronicle(
     prev_context = ""
     prompts = edition().chronicle_prompt
     for batch_start, batch in _batches(posts):
-        prompt = prompts.build_batch_prompt(batch, batch_start, len(posts), prev_context)
+        prompt = prompts.build_batch_prompt(
+            for_narration(batch), batch_start, len(posts), prev_context
+        )
         raw = call_haiku(prompt, prompts.system) if narrated else None
         batch_segments = _parse_or_fallback(raw or "", batch)
         _reindex_batch(batch_segments, batch_start)
@@ -161,7 +175,9 @@ def stream_chronicle(
     prev_context = ""
     prompts = edition().chronicle_prompt
     for batch_start, batch in _batches(posts):
-        prompt = prompts.build_batch_prompt(batch, batch_start, len(posts), prev_context)
+        prompt = prompts.build_batch_prompt(
+            for_narration(batch), batch_start, len(posts), prev_context
+        )
 
         accumulated = ""
         for token in stream_haiku(prompt, prompts.system) if narrated else ():

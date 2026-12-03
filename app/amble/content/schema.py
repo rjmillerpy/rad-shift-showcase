@@ -79,6 +79,12 @@ class AmblePost(FrozenModel):
     saves: int = 0
     liked_by_me: bool = False
     reposted_by_me: bool = False
+    # Phase 2's safety labels, which the dialogue shows like every other mode:
+    # the content warning it hides the post behind, why it's labelled AI,
+    # and the helpful community note (id, text, source_url).
+    content_warning: str | None = None
+    ai_label: str | None = None
+    community_note: dict | None = None
 
 
 class AmbleContentResponse(FrozenModel):

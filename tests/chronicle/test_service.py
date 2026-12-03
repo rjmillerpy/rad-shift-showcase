@@ -12,7 +12,9 @@ import pytest
 from app.chronicle import cache
 from app.chronicle import client as chronicle_client
 from app.chronicle.constants import CHRONICLE_MAX_POSTS_PER_PAGE, FALLBACK_OPENING
+from app.chronicle.service import for_narration
 from app.flags.constants import Flag
+from tests.chronicle.helpers import make_post
 
 
 @pytest.fixture(autouse=True)
@@ -374,3 +376,36 @@ class TestNarrationFlag:
             json.loads(line.removeprefix("data: ")) for line in resp.text.splitlines() if line
         ]
         assert [e["token"] for e in events if e["type"] == "token"] == [LLM_OUTPUT]
+
+
+class TestForNarration:
+    """A post behind a content warning reaches the narrator only as its warning."""
+
+    def test_a_warned_post_is_only_its_warning(self):
+        warned = make_post(id=1, text="the graphic details")
+        warned.content_warning = "violence"
+        plain = make_post(id=2, text="a sunny day")
+        shown = for_narration([warned, plain])
+        assert shown[0].text == "[Not shown: content warning (violence)]"
+        assert shown[1].text == "a sunny day"
+        assert warned.text == "the graphic details", "the chapter still shows the post itself"
+
+    def test_the_model_never_receives_a_warned_posts_words(
+        self, client, create_user, create_post, auth_header, db_session, set_flags
+    ):
+        set_flags({Flag.CHRONICLE_LLM_NARRATION: True})
+        user = create_user(username="chron_warned")
+        post = create_post(user=user, text="the graphic details")
+        post.content_warning = "violence"
+        db_session.commit()
+        cls_patch, mock_client = _anthropic_returning(LLM_OUTPUT)
+        try:
+            resp = client.get(
+                "/posts/chronicle?page=0&posts_per_page=1", headers=auth_header("chron_warned")
+            )
+        finally:
+            cls_patch.stop()
+        assert resp.status_code == 200
+        sent = str(mock_client.messages.create.call_args)
+        assert "the graphic details" not in sent
+        assert "content warning (violence)" in sent
