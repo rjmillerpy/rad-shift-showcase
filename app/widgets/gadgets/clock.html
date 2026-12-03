@@ -2,13 +2,13 @@
 <ul id="list"></ul>
 <script>
 var zones = [];
-$("zone").append.apply($("zone"), Intl.supportedValuesOf("timeZone").map(function (z) { return el("option", { value: z, textContent: z.replace(/_/g, " ") }); }));
+$("zone").append.apply($("zone"), Intl.supportedValuesOf("timeZone").map(function (z) { return el("option", { value: z, textContent: z.replaceAll("_", " ") }); }));
 function draw() {
   var now = new Date();
   $("list").replaceChildren.apply($("list"), zones.map(function (zone, i) {
     var time = now.toLocaleTimeString(undefined, { timeZone: zone, hour: "2-digit", minute: "2-digit" });
     var day = now.toLocaleDateString(undefined, { timeZone: zone, weekday: "short" });
-    return el("li", {}, el("span", { className: "grow", textContent: zone.split("/").pop().replace(/_/g, " ") }), el("b", { textContent: time }), day,
+    return el("li", {}, el("span", { className: "grow", textContent: zone.split("/").pop().replaceAll("_", " ") }), el("b", { textContent: time }), day,
       el("button", { textContent: "×", ariaLabel: "Remove " + zone, onclick: function () { zones.splice(i, 1); save("zones", zones); draw(); } }));
   }));
 }
