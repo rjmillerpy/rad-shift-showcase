@@ -7,6 +7,7 @@ src/components/feedMode/); Mosaic was moved onto it. Nothing is mocked.
 import uuid
 
 import httpx
+import pytest
 from playwright.sync_api import Page, expect
 
 
@@ -64,3 +65,43 @@ def test_a_warned_post_shows_only_its_warning_in_agora(
     page.goto("/agora")
     expect(page.get_by_text("Content warning: spiders").first).to_be_visible()
     expect(page.get_by_text(hidden)).to_have_count(0)
+
+
+# Each mode's own piece of page, to know it drew the feed (not just its frame).
+MODE_MARKS = {
+    "zine": "zine-pages",
+    "deck": "deck-card",
+    "tarot": "tarot-spread",
+    "astrology": "sign-Aries",
+    "radio": "now-playing",
+}
+
+
+@pytest.mark.parametrize("mode", sorted(MODE_MARKS))
+def test_each_new_mode_draws_the_feed_on_a_phone(
+    page: Page, api: httpx.Client, verified_user: dict, mode: str
+) -> None:
+    _post(api, verified_user["access_token"], f"Mode check {uuid.uuid4().hex[:6]}.")
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_viewport_size({"width": 375, "height": 800})
+    _sign_in(page, verified_user["access_token"])
+    page.goto(f"/{mode}")
+    mark = page.get_by_test_id(MODE_MARKS[mode])
+    if mode == "astrology":  # the reader's own sign may be shown first instead
+        mark = page.get_by_test_id(MODE_MARKS[mode]).or_(page.get_by_test_id("my-reading"))
+    expect(mark.first).to_be_visible()
+    overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+    assert overflow <= 0, f"/{mode} scrolls sideways by {overflow}px"
+    assert errors == []
+
+
+def test_deck_draws_the_next_card(page: Page, api: httpx.Client, verified_user: dict) -> None:
+    for n in range(2):
+        _post(api, verified_user["access_token"], f"Card {n} {uuid.uuid4().hex[:6]}.")
+    _sign_in(page, verified_user["access_token"])
+    page.goto("/deck")
+    position = page.get_by_test_id("deck-position")
+    expect(position).to_contain_text("1 of")
+    page.keyboard.press("ArrowRight")
+    expect(position).to_contain_text("2 of")
