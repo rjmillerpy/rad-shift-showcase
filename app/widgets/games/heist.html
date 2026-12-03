@@ -22,7 +22,7 @@ function draw() {
 function go(name) {
   if (!rules.move(state, name)) return;
   if (state.won) {
-    if (mine === null || state.time < mine) { mine = state.time; save("day", { day: day, steps: mine }); }
+    if (mine === null || state.time < mine) { mine = state.time; void save("day", { day: day, steps: mine }); }
     note("Out clean in " + state.time + " steps" + (state.time === state.par ? ", the fewest possible!" : "."));
   } else if (state.over) note("Spotted! Press Retry.");
   draw();

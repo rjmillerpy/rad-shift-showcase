@@ -7,7 +7,7 @@ var cells = TRACKS.map(function (name, t) {
   $("grid").append(el("span", { className: "small", textContent: name }));
   return Array.from({ length: STEPS }, function (_, s) {
     var cell = el("button", { ariaLabel: name + " step " + (s + 1), style: "padding:0;height:26px;min-width:0", onclick: function () {
-      var row = beat.on[t]; beat.on[t] = row.slice(0, s) + (row[s] === "1" ? "0" : "1") + row.slice(s + 1); save("beat", beat); draw();
+      var row = beat.on[t]; beat.on[t] = row.slice(0, s) + (row[s] === "1" ? "0" : "1") + row.slice(s + 1); void save("beat", beat); draw();
     } });
     $("grid").append(cell); return cell;
   });
@@ -43,7 +43,7 @@ $("play").addEventListener("click", function () {
   if (timer) { stop(); draw(); return; }
   audio = audio || new AudioContext(); audio.resume(); step = 0; start(); draw();
 });
-$("tempo").addEventListener("change", function () { beat.tempo = Number($("tempo").value); save("beat", beat); if (timer) { stop(); start(); } });
-$("clear").addEventListener("click", function () { beat.on = TRACKS.map(function () { return "0".repeat(STEPS); }); save("beat", beat); draw(); });
+$("tempo").addEventListener("change", function () { beat.tempo = Number($("tempo").value); void save("beat", beat); if (timer) { stop(); start(); } });
+$("clear").addEventListener("click", function () { beat.on = TRACKS.map(function () { return "0".repeat(STEPS); }); void save("beat", beat); draw(); });
 load("beat", beat).then(function (saved) { beat = saved; draw(); ready(); });
 </script>

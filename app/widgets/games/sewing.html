@@ -13,7 +13,7 @@ function wanted() {
 function finish() {
   var score = rules.score(state), passed = score >= rules.PASS;
   going = false; keepBest(score);
-  if (passed && level < rules.LEVELS) { level++; save("level", level); }
+  if (passed && level < rules.LEVELS) { level++; void save("level", level); }
   note(passed ? state.name + " finished, " + score + "% on the line." : score + "% on the line. Unpick it and try again.");
   show();
 }

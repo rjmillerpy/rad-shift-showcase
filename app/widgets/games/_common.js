@@ -84,5 +84,5 @@ var bestScore = 0;
 async function showBest() { bestScore = await load("best", 0); $("best").textContent = bestScore; }
 function keepBest(score) {
   if (score <= bestScore) return;
-  bestScore = score; $("best").textContent = score; save("best", score);
+  bestScore = score; $("best").textContent = score; void save("best", score);
 }

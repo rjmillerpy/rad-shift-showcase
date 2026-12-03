@@ -27,7 +27,7 @@ $("find").addEventListener("submit", async function (event) {
     var r = found.results[0];
     var place = { name: [r.name, r.country].filter(Boolean).join(", "), latitude: r.latitude, longitude: r.longitude };
     await show(place);
-    save("place", place);
+    void save("place", place);
   } catch (error) { note(error.message); }
 });
 

@@ -19,7 +19,7 @@ function tick() {
     stop();
     if (mode === "Focus") {
       done = { day: today(), count: (done.day === today() ? done.count : 0) + 1 };
-      save("done", done); note("Nice work. Take a break.");
+      void save("done", done); note("Nice work. Take a break.");
     } else note("Break's over.");
     mode = mode === "Focus" ? "Break" : "Focus"; left = MINUTES[mode] * 60;
   }

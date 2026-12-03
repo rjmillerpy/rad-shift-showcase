@@ -16,7 +16,7 @@ async function show() {
     note(data.events.length ? "" : "No games right now.");
   } catch (error) { note(error.message); }
 }
-$("league").addEventListener("change", function () { save("league", $("league").value); show(); });
+$("league").addEventListener("change", function () { void save("league", $("league").value); show(); });
 $("refresh").addEventListener("click", show);
 load("league", LEAGUES[0][0]).then(function (league) {
   $("league").value = LEAGUES.some(function (l) { return l[0] === league; }) ? league : LEAGUES[0][0];

@@ -220,7 +220,7 @@ def transform(sources: Sources, snapshot_date: datetime.date) -> Outputs:
             F.sum("engagement_score").alias("engagement_score"),
             *(F.sum(kind).alias(kind) for kind in [*WEIGHTS, "replies"]),
         )
-        .join(best, "author_id")
+        .join(best, "author_id", "inner")
     )
 
     activity_daily = post_snapshot.groupBy(F.col("created_date").alias(EVENT_PARTITION)).agg(
@@ -241,7 +241,7 @@ def transform(sources: Sources, snapshot_date: datetime.date) -> Outputs:
         F.coalesce(F.col(kind), F.lit(0)).alias(f"stored_{kind}") for kind in ENGAGEMENT_SOURCES
     ))  # fmt: skip
     drift_rows = [
-        post_snapshot.join(stored, "post_id")
+        post_snapshot.join(stored, "post_id", "inner")
         .filter(F.col(kind) != F.col(f"stored_{kind}"))
         .select(
             "post_id",

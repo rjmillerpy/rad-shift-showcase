@@ -22,7 +22,7 @@ function tap(place) {
   else if (rules.cardsAt(state, place).length) chosen = place;
   draw();
 }
-function finish() { note(""); if (state.won) { wins++; save("wins", wins); note("You won in " + state.moves + " moves!"); } }
+function finish() { note(""); if (state.won) { wins++; void save("wins", wins); note("You won in " + state.moves + " moves!"); } }
 function draw() {
   var top = state.cells.map(function (c, i) { return slot({ at: "cell", i: i }, c, "free"); });
   if (state.game === "klondike") top.push(slot({ at: "waste", i: 0 }, state.waste[state.waste.length - 1], "–"));

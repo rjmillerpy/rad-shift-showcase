@@ -32,9 +32,9 @@ document.querySelectorAll("[data-act]").forEach(function (button) {
   button.addEventListener("click", function () {
     age(); pet[button.dataset.act] = Math.min(100, pet[button.dataset.act] + 25);
     if (button.dataset.act === "fun") pet.rest = Math.max(LOWEST, pet.rest - 5);
-    save("pet", pet); hop = 14; draw(); setTimeout(function () { hop = 0; draw(); }, 180);
+    void save("pet", pet); hop = 14; draw(); setTimeout(function () { hop = 0; draw(); }, 180);
   });
 });
-$("rename").addEventListener("submit", function (event) { event.preventDefault(); pet.name = $("new-name").value.trim() || pet.name; $("rename").reset(); save("pet", pet); draw(); });
+$("rename").addEventListener("submit", function (event) { event.preventDefault(); pet.name = $("new-name").value.trim() || pet.name; $("rename").reset(); void save("pet", pet); draw(); });
 load("pet", pet).then(function (saved) { pet = saved; age(); draw(); setInterval(function () { age(); draw(); }, 60000); ready(); });
 </script>

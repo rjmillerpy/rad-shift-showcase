@@ -9,13 +9,13 @@ function draw() {
     var time = now.toLocaleTimeString(undefined, { timeZone: zone, hour: "2-digit", minute: "2-digit" });
     var day = now.toLocaleDateString(undefined, { timeZone: zone, weekday: "short" });
     return el("li", {}, el("span", { className: "grow", textContent: zone.split("/").pop().replaceAll("_", " ") }), el("b", { textContent: time }), day,
-      el("button", { textContent: "×", ariaLabel: "Remove " + zone, onclick: function () { zones.splice(i, 1); save("zones", zones); draw(); } }));
+      el("button", { textContent: "×", ariaLabel: "Remove " + zone, onclick: function () { zones.splice(i, 1); void save("zones", zones); draw(); } }));
   }));
 }
 $("add").addEventListener("click", function () {
   if (zones.includes($("zone").value)) return note("Already on your list.");
   if (zones.length >= 12) return note("Your list is full (12).");
-  zones.push($("zone").value); save("zones", zones); draw();
+  zones.push($("zone").value); void save("zones", zones); draw();
 });
 load("zones", ["America/New_York", "Europe/London", "Asia/Tokyo"]).then(function (saved) { zones = saved; draw(); setInterval(draw, 10000); ready(); });
 </script>

@@ -24,7 +24,7 @@ function change(percent) {
   return el("span", { className: percent < 0 ? "down" : "up", textContent: (percent < 0 ? "" : "+") + percent.toFixed(2) + "%" });
 }
 function remover(list, i, key) {
-  return el("button", { textContent: "×", ariaLabel: "Remove", onclick: function () { list.splice(i, 1); save(key, list); draw(); } });
+  return el("button", { textContent: "×", ariaLabel: "Remove", onclick: function () { list.splice(i, 1); void save(key, list); draw(); } });
 }
 function draw() {
   var rows = watch.map(function (id, i) {
@@ -35,7 +35,7 @@ function draw() {
     var input = el("input", { type: "number", min: "0", step: "any", value: last, ariaLabel: item.name + " value", style: "width:100px" });
     input.addEventListener("change", function () {
       if (!(input.value >= 0) || input.value === "") return draw();
-      item.values = item.values.concat(Number(input.value)).slice(-30); save("own", own); draw();
+      item.values = item.values.concat(Number(input.value)).slice(-30); void save("own", own); draw();
     });
     return el("li", {}, el("span", { className: "grow", textContent: item.name }), "$", input, before ? change((last - before) / before * 100) : "", remover(own, i, "own"));
   }));
@@ -75,13 +75,13 @@ $("add").addEventListener("click", function () {
   var id = $("asset").value;
   if (watch.includes(id)) return note("Already on your list.");
   if (watch.length >= MAX) return note("Your list is full (" + MAX + ").");
-  watch.push(id); save("watch", watch); draw(); refresh();
+  watch.push(id); void save("watch", watch); draw(); refresh();
 });
 $("own").addEventListener("submit", function (event) {
   event.preventDefault();
   if (own.length >= MAX) return note("Your list is full (" + MAX + ").");
   own.push({ name: $("own-name").value.trim(), values: [Number($("own-value").value)] });
-  $("own").reset(); save("own", own); draw();
+  $("own").reset(); void save("own", own); draw();
 });
 Promise.all([load("watch", ["bitcoin", "ethereum", "sp500-xstock", "XAU", "EUR"]), load("own", [])]).then(function (saved) {
   watch = saved[0].filter(function (id) { return byId[id]; }); own = saved[1]; draw(); ready(); refresh();

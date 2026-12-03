@@ -21,7 +21,7 @@ function paint(event) {
 }
 $("pad").addEventListener("pointerdown", function (event) { drawing = true; paint(event); });
 $("pad").addEventListener("pointermove", function (event) { if (drawing) paint(event); });
-window.addEventListener("pointerup", function () { if (drawing) { drawing = false; save("art", art); } });
-$("clear").addEventListener("click", function () { art = "0".repeat(N * N); save("art", art); draw(); });
+window.addEventListener("pointerup", function () { if (drawing) { drawing = false; void save("art", art); } });
+$("clear").addEventListener("click", function () { art = "0".repeat(N * N); void save("art", art); draw(); });
 load("art", art).then(function (saved) { art = saved; draw(); ready(); });
 </script>

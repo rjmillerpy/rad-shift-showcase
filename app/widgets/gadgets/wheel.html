@@ -33,6 +33,6 @@ function spin() {
 }
 $("spin").addEventListener("click", spin);
 $("options").addEventListener("input", function () { if (!spinning) draw(); });
-$("options").addEventListener("change", function () { save("options", $("options").value); });
+$("options").addEventListener("change", function () { void save("options", $("options").value); });
 load("options", "Pizza\nTacos\nSushi\nNoodles\nSalad").then(function (saved) { $("options").value = saved; draw(); ready(); });
 </script>

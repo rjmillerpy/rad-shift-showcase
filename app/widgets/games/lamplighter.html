@@ -26,7 +26,7 @@ function draw() {
 function fresh() { state = rules.start(anySeed(), level); showed = false; draw(); }
 function tap(i) {
   if (!rules.turn(state, i)) return;
-  if (state.won) { done += showed ? 0 : 1; level = Math.min(rules.LEVELS - 1, showed ? level : level + 1); save("done", done); note("Every window is lit."); }
+  if (state.won) { done += showed ? 0 : 1; level = Math.min(rules.LEVELS - 1, showed ? level : level + 1); void save("done", done); note("Every window is lit."); }
   draw();
 }
 $("cells").style.gridTemplateColumns = "repeat(" + rules.N + ",1fr)";

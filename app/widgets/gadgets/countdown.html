@@ -11,13 +11,13 @@ function draw() {
   events.sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   $("list").replaceChildren.apply($("list"), events.map(function (item, i) {
     return el("li", {}, el("span", { className: "grow", textContent: item.name }), el("b", { textContent: words(days(item.date)) }),
-      el("button", { textContent: "×", ariaLabel: "Remove " + item.name, onclick: function () { events.splice(i, 1); save("events", events); draw(); } }));
+      el("button", { textContent: "×", ariaLabel: "Remove " + item.name, onclick: function () { events.splice(i, 1); void save("events", events); draw(); } }));
   }));
 }
 $("add").addEventListener("submit", function (event) {
   event.preventDefault();
   if (events.length >= 30) return note("Your list is full (30).");
-  events.push({ name: $("name").value.trim(), date: $("date").value }); $("add").reset(); save("events", events); draw();
+  events.push({ name: $("name").value.trim(), date: $("date").value }); $("add").reset(); void save("events", events); draw();
 });
 load("events", []).then(function (saved) { events = saved; draw(); ready(); });
 </script>
