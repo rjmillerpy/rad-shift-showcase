@@ -127,3 +127,46 @@ def test_astrology_works_out_a_sign_from_a_birthday_and_keeps_only_the_sign(
     assert api.get("/profile/me", headers=headers).json()["zodiac_sign"] == "Leo"
     page.reload()
     expect(page.get_by_test_id("my-sign")).to_contain_text("Leo (your choice)")
+
+
+# Every town has a radio under this id (frontend data/town.*.ts), whichever build runs.
+TOWN_RADIO = "town-radio"
+AVATAR_HALF = {"gender": "girl", "skin_tone": "olive", "hairstyle": "curly", "clothing": "jacket"}
+
+
+def test_the_town_radio_opens_radio_inside_amble_and_escape_closes_it(
+    page: Page, api: httpx.Client, verified_user: dict
+) -> None:
+    """A venue in Amble opens the mode's own page over the town (Phase 5)."""
+    headers = {"Authorization": f"Bearer {verified_user['access_token']}"}
+    api.put(
+        "/amble/avatar",
+        json={"avatar": {"left": AVATAR_HALF, "right": AVATAR_HALF}},
+        headers=headers,
+    ).raise_for_status()
+    _post(api, verified_user["access_token"], f"On the air {uuid.uuid4().hex[:6]}.")
+    errors: list[str] = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    _sign_in(page, verified_user["access_token"])
+    page.goto("/amble")
+    expect(page.get_by_test_id("amble-zoom-toggle")).to_be_visible()
+
+    # What the scene sends when the avatar faces an anchor and presses E.
+    page.evaluate(
+        """id => window.dispatchEvent(new CustomEvent("amble:interact", {
+            detail: {entity: {id, type: "object", position: {tileX: 0, tileY: 0}}}}))""",
+        TOWN_RADIO,
+    )
+    expect(page.get_by_test_id("amble-venue-enter")).to_contain_text("Radio")
+    page.keyboard.press("Enter")
+
+    overlay = page.get_by_role("dialog", name="Radio, inside Amble")
+    expect(overlay).to_be_visible()
+    mode = page.frame_locator("[data-testid=amble-mode-frame]")
+    expect(mode.get_by_test_id("now-playing")).to_be_visible()
+    expect(mode.get_by_test_id("settings-gear-btn")).to_have_count(0)  # no corner buttons in town
+
+    mode.locator("body").press("Escape")
+    expect(overlay).to_have_count(0)
+    expect(page.get_by_test_id("amble-dialogue-frame")).to_have_count(0)
+    assert errors == []
