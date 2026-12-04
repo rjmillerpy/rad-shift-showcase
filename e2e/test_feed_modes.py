@@ -105,3 +105,25 @@ def test_deck_draws_the_next_card(page: Page, api: httpx.Client, verified_user: 
     expect(position).to_contain_text("1 of")
     page.keyboard.press("ArrowRight")
     expect(position).to_contain_text("2 of")
+
+
+def test_astrology_works_out_a_sign_from_a_birthday_and_keeps_only_the_sign(
+    page: Page, api: httpx.Client, verified_user: dict
+) -> None:
+    headers = {"Authorization": f"Bearer {verified_user['access_token']}"}
+    _post(api, verified_user["access_token"], f"Star check {uuid.uuid4().hex[:6]}.")
+    _sign_in(page, verified_user["access_token"])
+    page.goto("/astrology")
+    expect(page.get_by_test_id("my-sign")).to_contain_text("(picked at random)")
+
+    page.get_by_text("Set your sign (optional)").click()
+    page.get_by_label("Birthday month").select_option("8")
+    page.get_by_label("Birthday day").fill("1")
+    with page.expect_request(lambda r: r.method == "PUT" and "/profile/me" in r.url) as put:
+        page.get_by_role("button", name="Work it out").click()
+    assert put.value.post_data_json == {"zodiac_sign": "Leo"}  # no birthday sent
+    expect(page.get_by_test_id("my-sign")).to_contain_text("Leo (your choice)")
+
+    assert api.get("/profile/me", headers=headers).json()["zodiac_sign"] == "Leo"
+    page.reload()
+    expect(page.get_by_test_id("my-sign")).to_contain_text("Leo (your choice)")

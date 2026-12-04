@@ -122,6 +122,29 @@ class TestUpdateBio:
         profile = client.get("/profile/me", headers=headers).json()
         assert profile["bio"] is None
 
+    def test_zodiac_sign_set_shown_and_cleared(self, client, create_user, auth_header):
+        create_user("stargazer")
+        headers = auth_header("stargazer")
+
+        client.put("/profile/me", json={"zodiac_sign": "Pisces"}, headers=headers)
+        mine = client.get("/profile/me", headers=headers).json()
+        public = client.get("/profile/stargazer").json()
+        client.put("/profile/me", json={"bio": "only the bio"}, headers=headers)
+        kept = client.get("/profile/me", headers=headers).json()
+        client.put("/profile/me", json={"zodiac_sign": None}, headers=headers)
+        cleared = client.get("/profile/me", headers=headers).json()
+
+        assert (mine["zodiac_sign"], public["zodiac_sign"]) == ("Pisces", "Pisces")
+        assert kept["zodiac_sign"] == "Pisces"
+        assert cleared["zodiac_sign"] is None
+
+    def test_zodiac_sign_rejects_a_birthday(self, client, create_user, auth_header):
+        create_user("nobirthday")
+        resp = client.put(
+            "/profile/me", json={"zodiac_sign": "1990-08-01"}, headers=auth_header("nobirthday")
+        )
+        assert resp.status_code == 422
+
     @pytest.mark.parametrize("bio_text", ["", "A" * 500, "Line1\nLine2"])
     def test_various_bio_values(self, client, create_user, auth_header, bio_text):
         create_user("user1")

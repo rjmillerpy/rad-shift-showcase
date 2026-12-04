@@ -30,6 +30,10 @@ class User(Base):
     bubble_settings = Column(JSON, nullable=True)
     chronicle_settings = Column(JSON, nullable=True)
     agora_settings = Column(JSON, nullable=True)
+    # Astrology feed mode: the sign the user chose to show, or None (a sign is
+    # then picked at random from the username). Only the sign: a birthday
+    # typed to work it out stays in the browser.
+    zodiac_sign = Column(String(12), nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     is_banned = Column(Boolean, default=False, nullable=False)
 

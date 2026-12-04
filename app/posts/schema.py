@@ -77,6 +77,8 @@ class PostResponse:
     ai_label: str | None = None
     # The community note shown under the post (id, text, source_url), if one is helpful.
     community_note: dict | None = None
+    # The author's chosen sign for the Astrology mode, if they set one.
+    zodiac_sign: str | None = None
 
 
 # ── Response envelopes ─────────────────────────────────────────────────────

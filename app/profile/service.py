@@ -56,6 +56,7 @@ def _get_user_profile(
         "username": user.username,
         "bio": user.bio,
         "profile_picture_url": user.profile_picture_url,
+        "zodiac_sign": user.zodiac_sign,
         "posts": [asdict(pr) for pr in post_responses],
     }
 
@@ -68,6 +69,8 @@ def _update_profile(user: User, data: ProfileData, db: Session) -> None:
         user.bio = updates["bio"]
     if "profile_picture_url" in updates:
         user.profile_picture_url = updates["profile_picture_url"]
+    if "zodiac_sign" in updates:
+        user.zodiac_sign = updates["zodiac_sign"]
     db.commit()
 
 

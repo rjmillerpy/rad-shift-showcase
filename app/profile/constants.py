@@ -24,6 +24,24 @@ PROFILE_PIC_CONTENT_TYPES = {
 PROFILE_PIC_S3_KEY_PREFIX = "profile_pictures"
 
 
+# ── Astrology sign (feed mode) ─────────────────────────────────────────────
+
+ZODIAC_SIGNS = (
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces",
+)
+
+
 # ── Profile response ───────────────────────────────────────────────────────
 
 MAX_USER_POSTS_ON_PROFILE = 100

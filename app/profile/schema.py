@@ -15,11 +15,28 @@ from app.posts.schema import PostResponse
 SlopFilterMode = Literal["hide", "dim", "show", "only", "all_slop"]
 # AI-labelled posts in ranked feeds: as usual, sunk like slop, or left out (app/posts/slop.py).
 AiContentMode = Literal["show", "less", "hide"]
+# Mirrors constants.ZODIAC_SIGNS (tests/profile/test_schema.py keeps them equal).
+ZodiacSign = Literal[
+    "Aries",
+    "Taurus",
+    "Gemini",
+    "Cancer",
+    "Leo",
+    "Virgo",
+    "Libra",
+    "Scorpio",
+    "Sagittarius",
+    "Capricorn",
+    "Aquarius",
+    "Pisces",
+]
 
 
 class ProfileData(BaseModel):
     bio: str | None = None
     profile_picture_url: str | None = None
+    # Shown publicly in the Astrology feed mode; null clears it.
+    zodiac_sign: ZodiacSign | None = None
 
 
 class AlgoSettingsRequest(BaseModel):
@@ -95,6 +112,7 @@ class ProfileResponse(FrozenModel):
     username: str
     bio: str | None
     profile_picture_url: str | None
+    zodiac_sign: ZodiacSign | None = None
     posts: list[PostResponse]
 
 

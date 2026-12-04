@@ -112,6 +112,16 @@ class TestBuildPostResponses:
         (after,) = serializer.build_post_responses([post], None, db_session)
         assert (before.image_variants, after.image_variants) == (None, variants)
 
+    def test_author_zodiac_sign_is_passed_through(self, create_user, create_post, db_session):
+        """Set on the author's profile for the Astrology mode; absent until then."""
+        author = create_user(username="ser_sign")
+        post = create_post(user=author)
+        (before,) = serializer.build_post_responses([post], None, db_session)
+        author.zodiac_sign = "Libra"
+        db_session.commit()
+        (after,) = serializer.build_post_responses([post], None, db_session)
+        assert (before.zodiac_sign, after.zodiac_sign) == (None, "Libra")
+
     def test_backwards_compat_alias(self):
         assert serializer._build_post_responses is serializer.build_post_responses
 

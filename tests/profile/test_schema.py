@@ -1,13 +1,18 @@
 """Tests for profile Pydantic schemas."""
 
-import pytest
+import typing
 
+import pytest
+from pydantic import ValidationError
+
+from app.profile.constants import ZODIAC_SIGNS
 from app.profile.schema import (
     AgoraSettingsRequest,
     AlgoSettingsRequest,
     BubbleSettingsRequest,
     ChronicleSettingsRequest,
     ProfileData,
+    ZodiacSign,
 )
 
 
@@ -26,6 +31,23 @@ class TestProfileData:
         data = ProfileData(bio="Just bio")
         assert data.bio == "Just bio"
         assert data.profile_picture_url is None
+
+
+class TestZodiacSign:
+    def test_literal_matches_the_constant(self):
+        assert typing.get_args(ZodiacSign) == ZODIAC_SIGNS
+
+    def test_unset_by_default(self):
+        assert "zodiac_sign" not in ProfileData().model_dump(exclude_unset=True)
+
+    def test_accepts_a_sign_and_null(self):
+        assert ProfileData(zodiac_sign="Leo").zodiac_sign == "Leo"
+        assert ProfileData(zodiac_sign=None).model_dump(exclude_unset=True) == {"zodiac_sign": None}
+
+    @pytest.mark.parametrize("bad", ["leo", "Ophiuchus", "1990-08-01", ""])
+    def test_rejects_anything_else(self, bad):
+        with pytest.raises(ValidationError):
+            ProfileData(zodiac_sign=bad)
 
 
 class TestAlgoSettingsRequest:

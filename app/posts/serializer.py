@@ -229,6 +229,7 @@ def _build_single_response(
         content_warning=post.content_warning,
         ai_label=post.ai_label,
         community_note=shown_notes.get(post.id),
+        zodiac_sign=post.user.zodiac_sign,
     )
 
 
