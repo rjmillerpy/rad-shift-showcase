@@ -122,3 +122,10 @@ MEDIA_TYPE_FILTERS = {
 
 # A report's reason, as long as the reports.reason column allows.
 MAX_REPORT_REASON_LENGTH = 500
+
+
+# ── Widgets shared in posts ────────────────────────────────────────────────
+# The status a store widget must have to be shared (app/widgets: only an
+# approved widget renders), and what the API says otherwise.
+WIDGET_APPROVED = "approved"
+ERROR_WIDGET_NOT_SHAREABLE = "That widget can't be shared: it isn't in the store."

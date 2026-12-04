@@ -15,6 +15,7 @@ from app.auth.models import User
 from app.community_notes.constants import NoteStatus
 from app.community_notes.models import CommunityNote
 
+from .constants import WIDGET_APPROVED
 from .models import PostLaugh, PostLike, PostModel, PostSave, Repost, Slop
 from .schema import PostResponse
 
@@ -98,6 +99,20 @@ def build_quoted_post(post: PostModel) -> dict | None:
         "text": parent.text,
         "content_warning": parent.content_warning,
         "ai_label": parent.ai_label,
+    }
+
+
+def build_widget_summary(post: PostModel) -> dict | None:
+    """The widget shared in a post, while it's still in the store (approved)."""
+    widget = post.widget
+    if widget is None or widget.status != WIDGET_APPROVED:
+        return None
+    return {
+        "id": widget.id,
+        "title": widget.title,
+        "icon_emoji": widget.icon_emoji,
+        "width": widget.default_width,
+        "height": widget.default_height,
     }
 
 
@@ -237,6 +252,7 @@ def _build_single_response(
         ai_label=post.ai_label,
         community_note=shown_notes.get(post.id),
         zodiac_sign=post.user.zodiac_sign,
+        widget=build_widget_summary(post),
     )
 
 

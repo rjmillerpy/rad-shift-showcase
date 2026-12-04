@@ -79,6 +79,9 @@ class PostResponse:
     community_note: dict | None = None
     # The author's chosen sign for the Astrology mode, if they set one.
     zodiac_sign: str | None = None
+    # A store widget shared in the post (id, title, icon_emoji, width, height),
+    # played inside it; null when there is none or it has left the store.
+    widget: dict | None = None
 
 
 # ── Response envelopes ─────────────────────────────────────────────────────

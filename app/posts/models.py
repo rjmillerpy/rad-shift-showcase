@@ -54,6 +54,11 @@ class PostModel(Base):
     ai_label = Column(String(32), nullable=True)
     # When a moderator last dismissed its slop flags; earlier flags stop counting.
     slop_cleared_at = Column(Integer, nullable=True)
+    # A store widget shared in the post, played inside it. Only an approved
+    # widget can be shared; the post stays if the widget is deleted.
+    widget_id = Column(Integer, ForeignKey("widgets.id", ondelete="SET NULL"), nullable=True)
+
+    widget = relationship("Widget", foreign_keys=[widget_id])
 
     parent_post = relationship(
         "PostModel",

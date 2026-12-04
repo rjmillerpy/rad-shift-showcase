@@ -59,6 +59,26 @@ class TestBuildQuotedPost:
         }
 
 
+class TestBuildWidgetSummary:
+    def test_only_a_store_widget_is_summarised(self, create_user, create_post, db_session):
+        from app.widgets.models import Widget
+
+        author = create_user(username="ws_author")
+        widget = Widget(author_id=author.id, title="Knot Garden", category="game", language="html",
+                        code="<p>", status="approved", created_at=1)  # fmt: skip
+        db_session.add(widget)
+        db_session.commit()
+        post = create_post(user=author)
+        assert serializer.build_widget_summary(post) is None
+        post.widget_id = widget.id
+        db_session.commit()
+        db_session.refresh(post)
+        assert serializer.build_widget_summary(post)["title"] == "Knot Garden"
+        widget.status = "rejected"
+        db_session.commit()
+        assert serializer.build_widget_summary(post) is None
+
+
 class TestQuotedPostLabels:
     def test_carries_the_quoted_posts_warning_and_ai_label(
         self, create_user, create_post, db_session

@@ -42,6 +42,7 @@ def create_post(
     is_reply: bool = False,
     content_warning: str | None = None,
     ai_label: str | None = None,
+    widget_id: int | None = None,
 ) -> None:
     new_post = PostModel(
         text=text,
@@ -59,6 +60,7 @@ def create_post(
         is_reply=is_reply,
         content_warning=content_warning,
         ai_label=ai_label,
+        widget_id=widget_id,
     )
     db.add(new_post)
     db.flush()

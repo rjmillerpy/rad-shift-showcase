@@ -12,8 +12,9 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.common.db import get_db
 from app.common.deps import optional_user, required_user, verified_user
+from app.widgets.models import Widget
 
-from ..constants import MAX_POST_TEXT_CHARS
+from ..constants import ERROR_WIDGET_NOT_SHAREABLE, MAX_POST_TEXT_CHARS, WIDGET_APPROVED
 from ..feeds import (
     get_replies_formatted,
     get_saved_posts_formatted,
@@ -56,6 +57,16 @@ def _collect_upload_files(
     return files
 
 
+def _check_shareable_widget(widget_id: int | None, db: Session) -> None:
+    """Only a widget the store shows (approved) can be shared; it plays in the post."""
+    if widget_id is None:
+        return
+    widget = db.get(Widget, widget_id)
+    if widget is None or widget.status != WIDGET_APPROVED:
+        raise HTTPException(status_code=400, detail=ERROR_WIDGET_NOT_SHAREABLE)
+    widget.shares = (widget.shares or 0) + 1
+
+
 def _validated_metadata(text: str, post_metadata: str, db: Session) -> dict:
     """Check the text length and parse the metadata JSON, or raise 400."""
     if len(text) > MAX_POST_TEXT_CHARS:
@@ -95,10 +106,13 @@ def add_post(
     content_warning: str | None = Form(None, max_length=MAX_CONTENT_WARNING_LENGTH),
     # The author's own "Made with AI" disclosure.
     ai_generated: bool = Form(False),
+    # A store widget to share in the post, played inside it.
+    widget_id: int | None = Form(None),
     user: User = Depends(verified_user),
     db: Session = Depends(get_db),
 ) -> PostCreatedResponse:
     metadata = _validated_metadata(text, post_metadata, db)
+    _check_shareable_widget(widget_id, db)
     unix_timestamp = int(datetime.now().timestamp())
     all_files = _collect_upload_files(image, images, video, audio, documents)
     media = get_multimedia_urls(all_files, user.username, unix_timestamp)
@@ -120,6 +134,7 @@ def add_post(
         is_reply=is_reply,
         content_warning=(content_warning or "").strip() or None,
         ai_label=_ai_label(ai_generated, media["ai_content_credentials"]),
+        widget_id=widget_id,
     )
     return _created_response(media, is_draft)
 
