@@ -74,6 +74,16 @@ MODE_MARKS = {
     "tarot": "tarot-spread",
     "astrology": "sign-Aries",
     "radio": "now-playing",
+    "window-shopping": "shop-street",
+    "conspiracy": "cork-board",
+    "garden": "garden-bed",
+    "dungeon": "dungeon-depth",
+    "detective": "case-file",
+}
+# Marks a mode may show instead, depending on what else is in the shared test database.
+MODE_MARK_ALTERNATIVES = {
+    "astrology": "my-reading",  # the reader's own sign may be shown first
+    "detective": "no-case",  # a case needs three people posting
 }
 
 
@@ -88,8 +98,8 @@ def test_each_new_mode_draws_the_feed_on_a_phone(
     _sign_in(page, verified_user["access_token"])
     page.goto(f"/{mode}")
     mark = page.get_by_test_id(MODE_MARKS[mode])
-    if mode == "astrology":  # the reader's own sign may be shown first instead
-        mark = page.get_by_test_id(MODE_MARKS[mode]).or_(page.get_by_test_id("my-reading"))
+    if mode in MODE_MARK_ALTERNATIVES:
+        mark = mark.or_(page.get_by_test_id(MODE_MARK_ALTERNATIVES[mode]))
     expect(mark.first).to_be_visible()
     overflow = page.evaluate("document.documentElement.scrollWidth - window.innerWidth")
     assert overflow <= 0, f"/{mode} scrolls sideways by {overflow}px"
