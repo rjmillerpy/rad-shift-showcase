@@ -83,7 +83,12 @@ def _exclude_slopped_query(
 
 
 def build_quoted_post(post: PostModel) -> dict | None:
-    """Return a small dict describing the parent post being quoted, or None."""
+    """Return a small dict describing the parent post being quoted, or None.
+
+    The quoted post's own safety labels travel with it: a quote is a brief
+    view, so a warned post shows only its warning there (frontend
+    postSafety.quotedBrief), and an AI-labelled one carries the tag.
+    """
     if not post.parent_post_id or not post.parent_post:
         return None
     parent = post.parent_post
@@ -91,6 +96,8 @@ def build_quoted_post(post: PostModel) -> dict | None:
         "id": parent.id,
         "username": parent.user.username if parent.user else None,
         "text": parent.text,
+        "content_warning": parent.content_warning,
+        "ai_label": parent.ai_label,
     }
 
 

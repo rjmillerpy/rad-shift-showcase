@@ -50,7 +50,36 @@ class TestBuildQuotedPost:
         # relationship needs a refresh so `parent_post` resolves
         db_session.refresh(child)
         result = serializer.build_quoted_post(child)
-        assert result == {"id": parent.id, "username": user.username, "text": "parent text"}
+        assert result == {
+            "id": parent.id,
+            "username": user.username,
+            "text": "parent text",
+            "content_warning": None,
+            "ai_label": None,
+        }
+
+
+class TestQuotedPostLabels:
+    def test_carries_the_quoted_posts_warning_and_ai_label(
+        self, create_user, create_post, db_session
+    ):
+        author = create_user(username="qp_author")
+        parent = create_post(user=author, text="Hidden words")
+        parent.content_warning = "spiders"
+        parent.ai_label = "author"
+        quote = create_post(user=author, text="look", parent_post_id=parent.id)
+        db_session.commit()
+        db_session.refresh(quote)
+        quoted = serializer.build_quoted_post(quote)
+        assert (quoted["content_warning"], quoted["ai_label"]) == ("spiders", "author")
+
+    def test_an_unlabelled_quote_has_no_labels(self, create_user, create_post, db_session):
+        author = create_user(username="qp_plain")
+        parent = create_post(user=author, text="fine")
+        quote = create_post(user=author, text="look", parent_post_id=parent.id)
+        db_session.refresh(quote)
+        quoted = serializer.build_quoted_post(quote)
+        assert (quoted["content_warning"], quoted["ai_label"]) == (None, None)
 
 
 class TestBuildPostResponses:
