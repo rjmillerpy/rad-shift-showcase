@@ -8,6 +8,7 @@ compiles the engine and draws the title screen. Then it goes back for review.
 
 import re
 
+import httpx
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -24,10 +25,11 @@ def freedoom_id():
     set_widget_status(widget_id, "submitted")
 
 
-def test_freedoom_waits_for_review_until_an_admin_approves_it(page: Page):
+def test_freedoom_waits_for_review_until_an_admin_approves_it(api: httpx.Client):
     widget_id = widget_id_titled("Freedoom")
-    page.goto(f"/widgets/{widget_id}")
-    expect(page.get_by_title("Freedoom")).to_have_count(0)
+    assert api.get(f"/widgets/{widget_id}/render").status_code == 404
+    listed = api.get("/widgets", params={"limit": 100}).json()["widgets"]
+    assert "Freedoom" not in {w["title"] for w in listed}
 
 
 def test_freedoom_loads_and_draws_in_the_stores_sandbox(page: Page, freedoom_id: int):

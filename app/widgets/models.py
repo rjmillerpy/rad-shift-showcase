@@ -13,6 +13,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.auth.models import User  # noqa: F401  # registers "User" for the relationships below, in any process
 from app.common.db import Base
 
 

@@ -5,6 +5,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.common.db import Base
 
+# Imported, not named by string: a process that loads posts without the widget
+# routes (the engagement aggregator) must still be able to resolve the relationship.
+from app.widgets.models import Widget
+
 # A content warning's label ("spoilers", "violence"), shown before the post.
 # Here, not in constants.py, which imports this module.
 MAX_CONTENT_WARNING_LENGTH = 100
@@ -58,7 +62,7 @@ class PostModel(Base):
     # widget can be shared; the post stays if the widget is deleted.
     widget_id = Column(Integer, ForeignKey("widgets.id", ondelete="SET NULL"), nullable=True)
 
-    widget = relationship("Widget", foreign_keys=[widget_id])
+    widget = relationship(Widget, foreign_keys=[widget_id])
 
     parent_post = relationship(
         "PostModel",

@@ -118,3 +118,15 @@ class TestPostDrafts:
 
         drafts = client.get("/posts/drafts", headers=headers).json()
         assert any(d["text"] == "My draft" for d in drafts["drafts"])
+
+
+def test_the_models_load_in_the_engagement_aggregator():
+    """The aggregator runs without the API's routes; every relationship it touches must still resolve."""
+    import subprocess
+    import sys
+
+    code = "import app.engagement.aggregator; from sqlalchemy.orm import configure_mappers; configure_mappers()"
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=60, check=False
+    )  # noqa: S603
+    assert result.returncode == 0, result.stderr[-800:]
