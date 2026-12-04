@@ -1,0 +1,17 @@
+Freedoom in RadShift's widget store: what it is made of, and where to get the source.
+
+Game data: Freedoom 0.13.0 (freedoom1.wad), BSD-3-Clause.
+  https://freedoom.github.io/  - license: COPYING-freedoom.txt (served next to this file)
+
+Engine: doomgeneric, commit e257a09527062bfb986b6e5e0780839b6cbd5b71, GPL-2.0.
+  Complete source, as built: doomgeneric-e257a09527062bfb986b6e5e0780839b6cbd5b71.tar.gz (served next to this file)
+  Upstream: https://github.com/ozkl/doomgeneric
+  RadShift's additions, also GPL-2.0: platform.c (display, input and game-file layer)
+  and build.sh (the exact compile command), both served next to this file.
+  License: LICENSE-GPL-2.0.txt (served next to this file).
+
+Built with emscripten/emsdk 6.0.13 into engine.wasm; anyone can rebuild it from the
+files above and compare its SHA-256:
+  152e3dcb5f63abac012b34800a8db34951379d1e25e954fda18a51967299781d
+
+The same files are available on request for three years from when you received this.

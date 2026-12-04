@@ -37,6 +37,15 @@ RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
 
 
 # ── runtime: what actually runs ─────────────────────────────────────────────
+# Freedoom's game data and its engine's source (app/widgets/freedoom_catalog.py),
+# fetched and checksum-checked; the build fails on any mismatch.
+FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS freedoom
+WORKDIR /build
+COPY app/widgets/freedoom_catalog.py ./app/widgets/freedoom_catalog.py
+COPY app/widgets/freedoom/game.html ./app/widgets/freedoom/game.html
+COPY scripts/fetch_freedoom.py ./scripts/fetch_freedoom.py
+RUN touch app/__init__.py app/widgets/__init__.py && python scripts/fetch_freedoom.py /freedoom-data
+
 FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b AS runtime
 
 # PYTHONDONTWRITEBYTECODE: no .pyc files (the app user can't write them anyway).
@@ -72,6 +81,7 @@ COPY alembic.ini ./
 COPY alembic ./alembic
 COPY scripts ./scripts
 COPY app ./app
+COPY --from=freedoom /freedoom-data ./app/widgets/freedoom/data
 COPY --chmod=755 docker-entrypoint.sh ./
 
 USER app

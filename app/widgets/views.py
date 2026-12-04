@@ -5,7 +5,7 @@ import os
 from pathlib import Path as FilePath
 
 from fastapi import APIRouter, Depends, HTTPException, Path
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
@@ -18,8 +18,13 @@ from app.flags.constants import Flag
 from app.flags.service import is_enabled
 from app.widgets import storage
 from app.widgets.compiler import compile_multi_panel, compile_to_html
-from app.widgets.constants import WIDGET_STORAGE_KEY_PATTERN
+from app.widgets.constants import (
+    ERROR_ASSET_NOT_FOUND,
+    FREEDOOM_ASSET_CACHE_SECONDS,
+    WIDGET_STORAGE_KEY_PATTERN,
+)
 from app.widgets.executor import execute_python, execute_sql
+from app.widgets.freedoom_catalog import ASSETS as FREEDOOM_ASSETS
 from app.widgets.schema import (
     ExecutionResponse,
     SandboxConfigsResponse,
@@ -123,6 +128,33 @@ def widget_sdk() -> JavaScriptResponse:
     """The widget SDK; declared before /{widget_id} so the path isn't read as an id."""
     return JavaScriptResponse(
         WIDGET_SDK_JS, headers={"Cache-Control": f"public, max-age={SDK_CACHE_SECONDS}"}
+    )
+
+
+@widget_router.get(
+    "/assets/freedoom/{name}",
+    response_class=FileResponse,
+    responses={200: {"content": {"application/octet-stream": {}}, "description": "The file"}},
+)
+def freedoom_asset(name: str) -> FileResponse:
+    """Freedoom's engine, game data, source and licenses (freedoom_catalog.ASSETS), and nothing else.
+
+    Public files under free licenses. Any origin may read them: the game runs
+    in the store's sandbox, which has no origin of its own. Declared before
+    /{widget_id} so the path isn't read as an id.
+    """
+    known = FREEDOOM_ASSETS.get(name)
+    path = known[0] / name if known else None
+    if known is None or path is None or not path.is_file():
+        raise HTTPException(status_code=404, detail=ERROR_ASSET_NOT_FOUND)
+    return FileResponse(
+        path,
+        media_type=known[1],
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": f"public, max-age={FREEDOOM_ASSET_CACHE_SECONDS}",
+            "X-Content-Type-Options": "nosniff",
+        },
     )
 
 

@@ -85,6 +85,30 @@ def verification_token_for(username: str) -> str:
     return row[0]
 
 
+def set_widget_status(widget_id: int, status: str) -> None:
+    """Set a widget's review status in the database: stands in for an admin's decision."""
+    conn = psycopg2.connect(DB_DSN)
+    try:
+        with conn, conn.cursor() as cur:
+            cur.execute("UPDATE widgets SET status = %s WHERE id = %s", (status, widget_id))
+            assert cur.rowcount == 1, f"no widget {widget_id}"
+    finally:
+        conn.close()
+
+
+def widget_id_titled(title: str) -> int:
+    """The id of the store widget with this title (a catalog widget's id varies by database)."""
+    conn = psycopg2.connect(DB_DSN)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT id FROM widgets WHERE title = %s", (title,))
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    assert row, f"no widget titled {title}"
+    return row[0]
+
+
 def approve_widget(widget_id: int) -> None:
     """Approve a widget in the database: stands in for an admin's review."""
     conn = psycopg2.connect(DB_DSN)

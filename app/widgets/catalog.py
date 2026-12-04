@@ -4,6 +4,9 @@ Run on every start (scripts/prepare_db.py), so a new or edited widget ships
 with the code. A widget that fails the security scan is never published, and one
 with anything flagged waits for an admin, like everyone else's.
 An admin's decision stands: one that was suspended or rejected stays that way.
+A widget marked for manual review (MANUAL_REVIEW, as Freedoom is: the scanner
+can't read WebAssembly) always waits for an admin, and so does every change
+to it.
 """
 
 import logging
@@ -15,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 
+from .freedoom_catalog import FREEDOOM_WIDGETS
 from .gadgets_catalog import GADGET_WIDGETS
 from .games_catalog import GAME_WIDGETS
 from .models import Widget
@@ -27,7 +31,9 @@ logger = logging.getLogger(__name__)
 # registered this name and own the catalog.
 CATALOG_USERNAME = "RadShift Widgets"
 CATALOG_KEY = "catalog_key"  # in Widget.config
-CATALOG: list[dict] = [*OF_THE_DAY_WIDGETS, *GADGET_WIDGETS, *GAME_WIDGETS]
+CATALOG: list[dict] = [*OF_THE_DAY_WIDGETS, *GADGET_WIDGETS, *GAME_WIDGETS, *FREEDOOM_WIDGETS]
+# A catalog entry key: true means an admin reviews it, whatever the scan says.
+MANUAL_REVIEW = "manual_review"
 _COPIED_FIELDS = (
     "title",
     "description",
@@ -73,6 +79,9 @@ def _publish(entry: dict, widget: Widget | None, author_id: int, db: Session) ->
     if not scan["passed"]:
         widget.status = "rejected"  # type: ignore[assignment]
         logger.error("Catalog widget %s failed the security scan", entry["key"])
+    elif entry.get(MANUAL_REVIEW):
+        if widget.status not in ("rejected", "suspended"):
+            widget.status = "submitted"  # type: ignore[assignment]
     elif widget.reviewed_by is None or widget.status == "approved":
         widget.status = "submitted" if scan["issues"] else "approved"  # type: ignore[assignment]
     widget.html_output = compile_widget(widget)  # type: ignore[assignment]

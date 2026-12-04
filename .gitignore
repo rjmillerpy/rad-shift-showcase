@@ -214,3 +214,9 @@ caddy-root.crt
 # Test reports that CI jobs write (gitlab-ci-local copies artifacts back here)
 /reports/
 js-coverage.lcov
+
+# Freedoom game data and engine source, fetched by scripts/fetch_freedoom.py (never committed).
+/app/widgets/freedoom/data/
+
+# Live test content (seed script, manifest with test-user passwords): never committed.
+/.seed/

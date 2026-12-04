@@ -32,3 +32,6 @@ e2e
 infra
 test-results
 e2e-stack.log
+
+# Fetched in the image build (freedoom stage); a local copy must not be sent.
+app/widgets/freedoom/data/

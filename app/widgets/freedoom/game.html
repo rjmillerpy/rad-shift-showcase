@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freedoom</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;color:#ddd;font:14px system-ui,sans-serif}
+  main{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px;box-sizing:border-box}
+  canvas{width:100%;max-width:640px;aspect-ratio:8/5;image-rendering:pixelated;background:#111;outline:none}
+  canvas:focus{box-shadow:0 0 0 2px #c33}
+  button{padding:10px 22px;font:inherit;font-size:16px;border:0;border-radius:8px;background:#c33;color:#fff;cursor:pointer}
+  #status{min-height:1.4em;text-align:center}
+  #keys{font-size:12px;color:#999;text-align:center;max-width:640px}
+  #pad{display:none;gap:6px;flex-wrap:wrap;justify-content:center}
+  #pad button{padding:12px 16px;background:#333;font-size:14px;touch-action:none}
+  @media (pointer:coarse){#pad{display:flex}}
+</style></head>
+<body><main>
+  <canvas id="screen" width="640" height="400" tabindex="0" aria-label="Freedoom game screen"></canvas>
+  <div id="status" role="status">Freedoom: about 29 MB to load.</div>
+  <button id="start" type="button">Play Freedoom</button>
+  <div id="pad" aria-label="Touch controls">
+    <button data-key="ArrowLeft">◀</button><button data-key="ArrowUp">▲</button><button data-key="ArrowDown">▼</button><button data-key="ArrowRight">▶</button>
+    <button data-key="Control">Fire</button><button data-key=" ">Use</button><button data-key="Enter">Enter</button><button data-key="Escape">Menu</button>
+  </div>
+  <div id="keys">Arrows move · Ctrl fires · Space opens doors · Shift runs · Alt strafes · 1-7 weapons · Esc menu. Click the screen first.<br>
+    Freedoom (BSD-3-Clause) on doomgeneric (GPL-2.0). Source and licenses: __ASSETS__/SOURCE.txt</div>
+</main>
+<script>
+"use strict";
+// The engine (engine.wasm) draws into its memory and asks for the time through
+// two "radshift" imports; the page copies the game file in, then ticks it.
+const ASSETS = "__ASSETS__";
+const W = 640, H = 400;
+const KEYS = {
+  ArrowRight: 0xae, ArrowLeft: 0xac, ArrowUp: 0xad, ArrowDown: 0xaf,
+  Control: 0xa3, " ": 0xa2, Shift: 0x80 + 0x36, Alt: 0x80 + 0x38,
+  Enter: 13, Escape: 27, Tab: 9, Backspace: 0x7f,
+};
+const canvas = document.getElementById("screen");
+const ctx = canvas.getContext("2d");
+const image = ctx.createImageData(W, H);
+const status = document.getElementById("status");
+const say = (text) => { status.textContent = text; };
+let memory = null;
+
+function keyCode(key) {
+  if (key in KEYS) return KEYS[key];
+  return key.length === 1 ? key.toLowerCase().charCodeAt(0) : 0;
+}
+
+// Just enough of WASI for the engine's C library: no files outside its own memory, no network.
+const wasi = {
+  fd_write(fd, iov, count, written) {
+    const view = new DataView(memory.buffer);
+    let total = 0;
+    for (let i = 0; i < count; i++) total += view.getUint32(iov + i * 8 + 4, true);
+    view.setUint32(written, total, true);
+    return 0;
+  },
+  fd_read() { return 52; },
+  fd_close() { return 0; },
+  fd_seek() { return 52; },
+  proc_exit(code) { throw new Error("The game stopped (" + code + ")."); },
+  clock_time_get(id, precision, at) {
+    new DataView(memory.buffer).setBigUint64(at, BigInt(Math.round(performance.now() * 1e6)), true);
+    return 0;
+  },
+  random_get(at, length) { crypto.getRandomValues(new Uint8Array(memory.buffer, at, length)); return 0; },
+  environ_sizes_get(count, size) { const v = new DataView(memory.buffer); v.setUint32(count, 0, true); v.setUint32(size, 0, true); return 0; },
+  environ_get() { return 0; },
+};
+
+async function download(name, label) {
+  const response = await fetch(ASSETS + "/" + name);
+  if (!response.ok) throw new Error(label + " isn't installed on this server.");
+  const total = Number(response.headers.get("Content-Length")) || 0;
+  const reader = response.body.getReader();
+  const parts = [];
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    parts.push(value);
+    got += value.length;
+    if (total) say("Loading " + label + ": " + Math.round((got / total) * 100) + "%");
+  }
+  const bytes = new Uint8Array(got);
+  let at = 0;
+  for (const part of parts) { bytes.set(part, at); at += part.length; }
+  return bytes;
+}
+
+async function play() {
+  document.getElementById("start").remove();
+  say("Loading the engine…");
+  const imports = {
+    radshift: {
+      frame(at) {
+        const from = new Uint8Array(memory.buffer, at, W * H * 4), to = image.data;
+        for (let i = 0; i < W * H * 4; i += 4) { to[i] = from[i + 2]; to[i + 1] = from[i + 1]; to[i + 2] = from[i]; to[i + 3] = 255; }
+        ctx.putImageData(image, 0, 0);
+      },
+      now: () => performance.now(),
+    },
+    env: { emscripten_notify_memory_growth() {}, _emscripten_system() { return -1; } },
+    wasi_snapshot_preview1: wasi,
+  };
+  const { instance } = await WebAssembly.instantiate(await download("engine.wasm", "the engine"), imports);
+  const game = instance.exports;
+  memory = game.memory;
+  game._initialize();
+  const wad = await download("freedoom1.wad", "Freedoom");
+  const at = game.room(wad.length);
+  new Uint8Array(memory.buffer, at, wad.length).set(wad);
+  if (!game.start(at, wad.length)) throw new Error("The game file didn't load.");
+  const press = (key, down) => { const code = keyCode(key); if (code) game.press(code, down ? 1 : 0); };
+  canvas.addEventListener("keydown", (e) => { press(e.key, true); e.preventDefault(); });
+  canvas.addEventListener("keyup", (e) => { press(e.key, false); e.preventDefault(); });
+  for (const button of document.querySelectorAll("#pad button")) {
+    button.addEventListener("pointerdown", (e) => { press(button.dataset.key, true); e.preventDefault(); });
+    for (const end of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(end, () => press(button.dataset.key, false));
+  }
+  canvas.focus();
+  say("");
+  const loop = () => { game.tick(); requestAnimationFrame(loop); };
+  loop();
+}
+
+document.getElementById("start").addEventListener("click", () => {
+  play().catch((error) => say(String(error.message || error)));
+});
+</script>
+</body></html>

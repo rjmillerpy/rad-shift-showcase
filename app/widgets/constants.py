@@ -14,3 +14,8 @@ WIDGET_STORAGE_MAX_KEYS = 100
 WIDGET_STORAGE_MAX_VALUE_BYTES = 10_000  # the value as JSON, UTF-8
 # Letters, digits and _ . : - ; up to 64 characters.
 WIDGET_STORAGE_KEY_PATTERN = r"^[A-Za-z0-9_.:-]{1,64}$"
+
+
+# Freedoom's files (views.freedoom_asset): a day, since they only change with a release.
+FREEDOOM_ASSET_CACHE_SECONDS = 86_400
+ERROR_ASSET_NOT_FOUND = "No such file"
