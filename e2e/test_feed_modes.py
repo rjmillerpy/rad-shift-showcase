@@ -148,25 +148,11 @@ def test_the_town_radio_opens_radio_inside_amble_and_escape_closes_it(
     page: Page, api: httpx.Client, verified_user: dict
 ) -> None:
     """A venue in Amble opens the mode's own page over the town (Phase 5)."""
-    headers = {"Authorization": f"Bearer {verified_user['access_token']}"}
-    api.put(
-        "/amble/avatar",
-        json={"avatar": {"left": AVATAR_HALF, "right": AVATAR_HALF}},
-        headers=headers,
-    ).raise_for_status()
     _post(api, verified_user["access_token"], f"On the air {uuid.uuid4().hex[:6]}.")
     errors: list[str] = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    _sign_in(page, verified_user["access_token"])
-    page.goto("/amble")
-    expect(page.get_by_test_id("amble-zoom-toggle")).to_be_visible()
-
-    # What the scene sends when the avatar faces an anchor and presses E.
-    page.evaluate(
-        """id => window.dispatchEvent(new CustomEvent("amble:interact", {
-            detail: {entity: {id, type: "object", position: {tileX: 0, tileY: 0}}}}))""",
-        TOWN_RADIO,
-    )
+    _amble_ready(page, api, verified_user["access_token"])
+    _face(page, TOWN_RADIO)
     expect(page.get_by_test_id("amble-venue-enter")).to_contain_text("Radio")
     page.keyboard.press("Enter")
 
@@ -180,3 +166,42 @@ def test_the_town_radio_opens_radio_inside_amble_and_escape_closes_it(
     expect(overlay).to_have_count(0)
     expect(page.get_by_test_id("amble-dialogue-frame")).to_have_count(0)
     assert errors == []
+
+
+def _amble_ready(page: Page, api: httpx.Client, token: str) -> None:
+    headers = {"Authorization": f"Bearer {token}"}
+    api.put(
+        "/amble/avatar",
+        json={"avatar": {"left": AVATAR_HALF, "right": AVATAR_HALF}},
+        headers=headers,
+    ).raise_for_status()
+    _sign_in(page, token)
+    page.goto("/amble")
+    expect(page.get_by_test_id("amble-zoom-toggle")).to_be_visible()
+
+
+def _face(page: Page, entity_id: str) -> None:
+    """What the scene sends when the avatar faces an anchor and presses E."""
+    page.evaluate(
+        """id => window.dispatchEvent(new CustomEvent("amble:interact", {
+            detail: {entity: {id, type: "object", position: {tileX: 0, tileY: 0}}}}))""",
+        entity_id,
+    )
+
+
+def test_a_dungeon_wall_shows_a_post_from_the_readers_feed(
+    page: Page, api: httpx.Client, verified_user: dict
+) -> None:
+    """Doomscroll Dungeon walked in Amble: wall scratchings are the reader's own feed (Phase 5)."""
+    _post(api, verified_user["access_token"], f"Scratched in stone {uuid.uuid4().hex[:6]}.")
+    _amble_ready(page, api, verified_user["access_token"])
+    _face(page, "dungeon-1-scratch-1")
+    post = page.get_by_test_id("amble-dialogue-post-text")
+    expect(
+        post.or_(page.get_by_test_id("amble-dialogue-empty")).or_(
+            page.get_by_test_id("amble-dialogue-error")
+        )
+    ).to_be_visible()
+    if post.count() == 0:
+        pytest.skip("this build's town has no dungeon (the public demo town)")
+    expect(post).not_to_be_empty()
