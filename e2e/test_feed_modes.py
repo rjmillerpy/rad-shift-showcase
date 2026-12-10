@@ -193,15 +193,13 @@ def test_a_dungeon_wall_shows_a_post_from_the_readers_feed(
     page: Page, api: httpx.Client, verified_user: dict
 ) -> None:
     """Doomscroll Dungeon walked in Amble: wall scratchings are the reader's own feed (Phase 5)."""
+    # The public showcase pairs the public API with the demo town, which has no
+    # dungeon; the private edition is the one that serves the /admin routes.
+    paths = api.get("/openapi.json").raise_for_status().json()["paths"]
+    if not any(path.startswith("/admin") for path in paths):
+        pytest.skip("this build's town has no dungeon (the public demo town)")
     _post(api, verified_user["access_token"], f"Scratched in stone {uuid.uuid4().hex[:6]}.")
     _amble_ready(page, api, verified_user["access_token"])
     _face(page, "dungeon-1-scratch-1")
     post = page.get_by_test_id("amble-dialogue-post-text")
-    expect(
-        post.or_(page.get_by_test_id("amble-dialogue-empty")).or_(
-            page.get_by_test_id("amble-dialogue-error")
-        )
-    ).to_be_visible()
-    if post.count() == 0:
-        pytest.skip("this build's town has no dungeon (the public demo town)")
     expect(post).not_to_be_empty()
