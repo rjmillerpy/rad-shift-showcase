@@ -131,3 +131,25 @@ class TestFollowingFeed:
         client.post("/follow/un/bob_ufeed", headers=headers)
         resp = client.get("/posts/following", headers=headers)
         assert not any(p["text"] == "Bob's post" for p in resp.json()["posts"])
+
+
+def test_my_following_lists_people_i_follow(client, create_user, auth_header, db_session):
+    bob = create_user(username="bob")
+    alice = create_user(username="alice")
+    alice.followed.append(bob)
+    db_session.commit()
+    resp = client.get("/follow/me/following", params={"q": "b"}, headers=auth_header("alice"))
+    assert resp.json() == {
+        "users": [{"username": "bob", "profile_picture_url": None}],
+        "has_more": False,
+    }
+
+
+def test_my_following_needs_a_login(client):
+    assert client.get("/follow/me/following").status_code == 401
+
+
+def test_my_following_caps_the_search_length(client, create_user, auth_header):
+    create_user(username="alice")
+    resp = client.get("/follow/me/following", params={"q": "x" * 81}, headers=auth_header("alice"))
+    assert resp.status_code == 422

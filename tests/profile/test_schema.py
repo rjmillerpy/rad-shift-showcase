@@ -5,7 +5,7 @@ import typing
 import pytest
 from pydantic import ValidationError
 
-from app.profile.constants import ZODIAC_SIGNS
+from app.profile.constants import PROFILE_FONTS, ZODIAC_SIGNS
 from app.profile.schema import (
     AgoraSettingsRequest,
     AlgoSettingsRequest,
@@ -141,3 +141,9 @@ class TestAgoraSettingsRequest:
     def test_sort_options(self, sort_by):
         settings = AgoraSettingsRequest(sort_by=sort_by)
         assert settings.sort_by == sort_by
+
+
+def test_theme_fonts_match_the_constant():
+    from app.profile.schema import ProfileFont
+
+    assert typing.get_args(ProfileFont) == PROFILE_FONTS

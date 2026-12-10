@@ -1,4 +1,4 @@
-"""Profile API endpoints — /me, /me/*-settings, /me/upload-profile-pic, /{username}."""
+"""Profile API endpoints — /me, /me/*-settings, uploads, the page editor, /{username}."""
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
 from sqlalchemy.orm import Session
@@ -33,14 +33,23 @@ from .schema import (
     ProfilePictureReportResponse,
     ProfilePictureResponse,
     ProfileResponse,
+    ProfileThemeRequest,
+    TopFriendsRequest,
+    TopFriendsResponse,
 )
 from .service import (
+    UPLOAD_FAILED,
     _get_user_profile,
     _update_profile,
     _upload_profile_picture,
     apply_settings_update,
     get_merged_settings,
+    remove_banner,
+    set_theme,
+    stored_theme,
+    upload_banner,
 )
+from .top_friends import TopFriendsError, set_top_friends, top_friends_of
 
 profile_router = APIRouter()
 
@@ -76,6 +85,70 @@ def upload_profile_picture(
     if not success:
         raise HTTPException(status_code=500, detail=url_or_error)
     return ProfilePictureResponse(message="Profile picture uploaded", url=url_or_error)
+
+
+# ── Profile page editor: theme, banner, Top Friends ───────────────────────
+
+
+@profile_router.get("/me/theme")
+def get_theme(user: User = Depends(required_user)) -> ProfileThemeRequest:
+    return ProfileThemeRequest(theme=stored_theme(user))
+
+
+@profile_router.put("/me/theme")
+def update_theme(
+    body: ProfileThemeRequest,
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> ProfileThemeRequest:
+    """Save the theme (checked for readable contrast), or null for the default look."""
+    return ProfileThemeRequest(theme=set_theme(user, body.theme, db))
+
+
+@profile_router.post("/me/upload-banner")
+def upload_profile_banner(
+    file: UploadFile = File(...),
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> ProfilePictureResponse:
+    if file.filename == "":
+        raise HTTPException(status_code=400, detail="Empty filename")
+    success, url_or_error = upload_banner(user, file, db)
+    if not success:
+        status = 500 if url_or_error == UPLOAD_FAILED else 400
+        raise HTTPException(status_code=status, detail=url_or_error)
+    return ProfilePictureResponse(message="Banner uploaded", url=url_or_error)
+
+
+@profile_router.delete("/me/banner")
+def delete_profile_banner(
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> MessageResponse:
+    remove_banner(user, db)
+    return MessageResponse(message="Banner removed")
+
+
+@profile_router.get("/me/top-friends")
+def get_top_friends(
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> TopFriendsResponse:
+    return TopFriendsResponse.model_validate({"top_friends": top_friends_of(user, db)})
+
+
+@profile_router.put("/me/top-friends")
+def update_top_friends(
+    body: TopFriendsRequest,
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> TopFriendsResponse:
+    """Replace the list, in order; everyone on it must be someone you follow."""
+    try:
+        friends = set_top_friends(user, body.usernames, db)
+    except TopFriendsError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+    return TopFriendsResponse.model_validate({"top_friends": friends})
 
 
 # ── Settings (algo / bubble / chronicle / agora) ────────────────────────────
@@ -165,12 +238,37 @@ def report_profile_picture(
     db: Session = Depends(get_db),
 ) -> ProfilePictureReportResponse:
     """Report someone's profile picture to the moderators (admin reports queue)."""
+    return _report_profile_image(ReportTarget.PROFILE_PICTURE, username, body, user, db)
+
+
+@profile_router.post("/{username}/report-banner")
+def report_profile_banner(
+    body: ReportRequest,
+    username: str = Path(..., min_length=1, max_length=MAX_USERNAME_PATH_LEN),
+    user: User = Depends(verified_user),
+    db: Session = Depends(get_db),
+) -> ProfilePictureReportResponse:
+    """Report someone's profile banner to the moderators (admin reports queue)."""
+    return _report_profile_image(ReportTarget.PROFILE_BANNER, username, body, user, db)
+
+
+# What each reportable profile image is called, and the column that holds it.
+_PROFILE_IMAGES = {
+    ReportTarget.PROFILE_PICTURE: ("picture", "profile_picture_url"),
+    ReportTarget.PROFILE_BANNER: ("banner", "banner_url"),
+}
+
+
+def _report_profile_image(
+    target: ReportTarget, username: str, body: ReportRequest, user: User, db: Session
+) -> ProfilePictureReportResponse:
+    label, column = _PROFILE_IMAGES[target]
     owner = get_user(username, db)
-    if owner is None or owner.is_banned or not owner.profile_picture_url:
-        raise HTTPException(status_code=404, detail="Profile picture not found")
+    if owner is None or owner.is_banned or not getattr(owner, column):
+        raise HTTPException(status_code=404, detail=f"Profile {label} not found")
     if owner.id == user.id:
-        raise HTTPException(status_code=400, detail="You can't report your own picture")
-    outcome = file_report(ReportTarget.PROFILE_PICTURE, int(owner.id), user, body.reason, db)
+        raise HTTPException(status_code=400, detail=f"You can't report your own {label}")
+    outcome = file_report(target, int(owner.id), user, body.reason, db)
     return ProfilePictureReportResponse(status=outcome, username=owner.username)
 
 

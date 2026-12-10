@@ -15,11 +15,12 @@ from .models import REPORT_STATUS_PENDING, Report, ReportTarget
 
 logger = logging.getLogger(__name__)
 
-# The Report column that holds each target's id.
-_TARGET_COLUMNS: dict[ReportTarget, InstrumentedAttribute[int | None]] = {
+# The Report column that holds each target's id (the admin queue uses it too).
+TARGET_COLUMNS: dict[ReportTarget, InstrumentedAttribute[int | None]] = {
     ReportTarget.POST: Report.post_id,
     ReportTarget.BLOG: Report.blog_id,
     ReportTarget.PROFILE_PICTURE: Report.reported_user_id,
+    ReportTarget.PROFILE_BANNER: Report.reported_user_id,
 }
 
 
@@ -27,7 +28,7 @@ def file_report(
     target: ReportTarget, target_id: int, reporter: User, reason: str, db: Session
 ) -> str:
     """Record the report; "created" or "updated" (the reporter's open one got the new reason)."""
-    column = _TARGET_COLUMNS[target]
+    column = TARGET_COLUMNS[target]
     existing = (
         db.query(Report)
         .filter(

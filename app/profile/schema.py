@@ -5,12 +5,15 @@ constants.py and are wired to the corresponding PUT endpoints so the API
 boundary rejects unknown fields instead of silently ignoring them.
 """
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.common.schema import FrozenModel
 from app.posts.schema import PostResponse
+
+from .constants import MAX_TOP_FRIENDS, MAX_USERNAME_PATH_LEN
+from .theme import theme_problems
 
 SlopFilterMode = Literal["hide", "dim", "show", "only", "all_slop"]
 # AI-labelled posts in ranked feeds: as usual, sunk like slop, or left out (app/posts/slop.py).
@@ -30,6 +33,47 @@ ZodiacSign = Literal[
     "Aquarius",
     "Pisces",
 ]
+
+
+# Mirrors constants.PROFILE_FONTS (tests/profile/test_schema.py keeps them equal).
+ProfileFont = Literal["system", "serif", "mono", "rounded", "typewriter"]
+# "#RRGGBB" only: no names, no shorthand, nothing a style sheet could misread.
+HexColour = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
+Username = Annotated[str, StringConstraints(min_length=1, max_length=MAX_USERNAME_PATH_LEN)]
+
+
+class ProfileTheme(BaseModel):
+    """A profile's look: four colours and a font, checked for readable contrast."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    background: HexColour  # behind the whole page
+    card: HexColour  # behind the profile's text
+    text: HexColour
+    accent: HexColour  # links, buttons, the banner's edge
+    font: ProfileFont = "system"
+
+    @model_validator(mode="after")
+    def _readable(self) -> "ProfileTheme":
+        problems = theme_problems(self.card, self.text, self.accent)
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+
+class ProfileThemeRequest(BaseModel):
+    theme: ProfileTheme | None  # None goes back to the site's default look
+
+
+class TopFriendsRequest(BaseModel):
+    """Usernames in display order, from the people you follow."""
+
+    usernames: list[Username] = Field(max_length=MAX_TOP_FRIENDS)
+
+
+class TopFriend(FrozenModel):
+    username: str
+    profile_picture_url: str | None
 
 
 class ProfileData(BaseModel):
@@ -113,12 +157,19 @@ class ProfileResponse(FrozenModel):
     bio: str | None
     profile_picture_url: str | None
     zodiac_sign: ZodiacSign | None = None
+    banner_url: str | None = None
+    theme: ProfileTheme | None = None
+    top_friends: list[TopFriend] = []
     posts: list[PostResponse]
 
 
 class ProfilePictureResponse(FrozenModel):
     message: str
     url: str
+
+
+class TopFriendsResponse(FrozenModel):
+    top_friends: list[TopFriend]
 
 
 class ProfilePictureReportResponse(FrozenModel):

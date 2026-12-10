@@ -15,6 +15,7 @@ class ReportTarget(StrEnum):
     POST = "post"  # post_id (its images included)
     BLOG = "blog"  # blog_id
     PROFILE_PICTURE = "profile_picture"  # reported_user_id
+    PROFILE_BANNER = "profile_banner"  # reported_user_id
 
 
 class AdminAction(Base):
@@ -33,7 +34,7 @@ class AdminAction(Base):
 
 
 class Report(Base):
-    """User-submitted reports on posts, blog posts and profile pictures."""
+    """User-submitted reports on posts, blog posts, profile pictures and banners."""
 
     __tablename__ = "reports"
 

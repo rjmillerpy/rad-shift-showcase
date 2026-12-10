@@ -1,6 +1,6 @@
 """Business logic for the profile domain: build profile response, update bio,
-upload profile picture, and the shared settings-get/set primitive used by the
-four settings endpoints (algo, bubble, chronicle, agora).
+upload the profile picture and banner, and the shared settings-get/set
+primitive used by the four settings endpoints (algo, bubble, chronicle, agora).
 """
 
 import logging
@@ -19,15 +19,19 @@ from app.common.s3 import upload_fileobj_to_s3
 from .constants import (
     ALLOWED_PROFILE_PIC_EXTENSIONS,
     MAX_USER_POSTS_ON_PROFILE,
+    PROFILE_BANNER_S3_KEY_PREFIX,
     PROFILE_PIC_CONTENT_TYPES,
     PROFILE_PIC_S3_KEY_PREFIX,
 )
-from .schema import ProfileData
+from .schema import ProfileData, ProfileTheme
+from .top_friends import top_friends_of
 
 logger = logging.getLogger(__name__)
 
 
 _S3_KEY_UNSAFE = re.compile(r"[^a-zA-Z0-9._-]")
+# The one upload error that's the server's fault, not the file's.
+UPLOAD_FAILED = "File upload failed"
 
 
 def _get_user_profile(
@@ -57,8 +61,33 @@ def _get_user_profile(
         "bio": user.bio,
         "profile_picture_url": user.profile_picture_url,
         "zodiac_sign": user.zodiac_sign,
+        "banner_url": user.banner_url,
+        "theme": stored_theme(user),
+        "top_friends": top_friends_of(user, db),
         "posts": [asdict(pr) for pr in post_responses],
     }
+
+
+def stored_theme(user: User) -> ProfileTheme | None:
+    """The user's theme, or None for the default look.
+
+    Every theme is checked when it's saved; one that no longer passes (the
+    rules got stricter since) falls back to the default instead of failing
+    the whole profile.
+    """
+    if not user.profile_theme:
+        return None
+    try:
+        return ProfileTheme.model_validate(user.profile_theme)
+    except ValueError:
+        logger.warning("Stored theme for user %s no longer validates; showing the default", user.id)
+        return None
+
+
+def set_theme(user: User, theme: ProfileTheme | None, db: Session) -> ProfileTheme | None:
+    user.profile_theme = theme.model_dump() if theme else None
+    db.commit()
+    return theme
 
 
 def _update_profile(user: User, data: ProfileData, db: Session) -> None:
@@ -86,6 +115,29 @@ def _upload_profile_picture(
     file = files.get("file")
     if not file:
         return False, "File not found"
+    success, url_or_error = _store_public_image(user, file, PROFILE_PIC_S3_KEY_PREFIX)
+    if success:
+        user.profile_picture_url = url_or_error
+        db.commit()
+    return success, url_or_error
+
+
+def upload_banner(user: User, file: UploadFile, db: Session) -> tuple[bool, str]:
+    """Store a new banner the same way as a profile picture; (ok, url or error)."""
+    success, url_or_error = _store_public_image(user, file, PROFILE_BANNER_S3_KEY_PREFIX)
+    if success:
+        user.banner_url = url_or_error
+        db.commit()
+    return success, url_or_error
+
+
+def remove_banner(user: User, db: Session) -> None:
+    user.banner_url = None
+    db.commit()
+
+
+def _store_public_image(user: User, file: UploadFile, key_prefix: str) -> tuple[bool, str]:
+    """Check, clean and upload an image anyone can see; (ok, url or error)."""
 
     extension = _extension_of(file.filename or "")
     if extension not in ALLOWED_PROFILE_PIC_EXTENSIONS:
@@ -93,16 +145,16 @@ def _upload_profile_picture(
         return False, f"File type not allowed. Accepted: {allowed}"
 
     try:
-        # A profile picture is public: no GPS or camera details (app/common/images.py).
+        # Profile images are public: no GPS or camera details (app/common/images.py).
         clean = strip_metadata(file.file, extension)
     except InvalidImageError as err:
-        logger.warning("Rejected profile picture for user %s: %s", user.id, err)
+        logger.warning("Rejected %s image for user %s: %s", key_prefix, user.id, err)
         return False, "File is not a readable image"
 
     safe_username = _S3_KEY_UNSAFE.sub("_", user.username)
     content_type = PROFILE_PIC_CONTENT_TYPES[extension]
     timestamp = int(datetime.now(UTC).timestamp())
-    s3_key = f"{PROFILE_PIC_S3_KEY_PREFIX}/{safe_username}_{timestamp}.{extension}"
+    s3_key = f"{key_prefix}/{safe_username}_{timestamp}.{extension}"
 
     try:
         url = upload_fileobj_to_s3(clean.data, s3_key, content_type=content_type)
@@ -114,10 +166,7 @@ def _upload_profile_picture(
         # caller can turn it into a clean 500. `logger.error` keeps the raw
         # exception in the log for triage (rule 14 satisfied by explicit log).
         logger.error("S3 upload failed for user %s: %s", user.id, exc)
-        return False, "File upload failed"
-
-    user.profile_picture_url = url
-    db.commit()
+        return False, UPLOAD_FAILED
     return True, url
 
 

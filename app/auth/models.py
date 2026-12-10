@@ -34,6 +34,13 @@ class User(Base):
     # then picked at random from the username). Only the sign: a birthday
     # typed to work it out stays in the browser.
     zodiac_sign = Column(String(12), nullable=True)
+    # Profile page editor (Phase 6): a banner image, a theme (colours and a
+    # font name, validated by app/profile/schema.ProfileTheme, never CSS) and
+    # up to eight Top Friends' user ids, in order. Ids no longer followed, or
+    # of banned users, are skipped when the profile is read.
+    banner_url = Column(String, nullable=True)
+    profile_theme = Column(JSON, nullable=True)
+    top_friend_ids = Column(JSON, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     is_banned = Column(Boolean, default=False, nullable=False)
 

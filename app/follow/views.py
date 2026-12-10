@@ -2,16 +2,18 @@
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from app.auth.constants import MAX_USERNAME_LEN
 from app.auth.models import User
 from app.common.auth_jwt import AuthJWT
 from app.common.db import get_db
+from app.common.deps import required_user
 from app.common.schema import MessageResponse
 from app.common.utils import get_user, require_active, require_verified
-from app.follow.service import follow_user, is_following, unfollow_user
+from app.follow.schema import FollowingResponse
+from app.follow.service import follow_user, is_following, list_followed, unfollow_user
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,17 @@ def _resolve_follow_target(
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
     return current, target
+
+
+@follow_router.get("/me/following")
+def my_following(
+    q: str = Query("", max_length=MAX_USERNAME_LEN, description="Start of a username"),
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> FollowingResponse:
+    """People you follow, A to Z, for pickers such as Top Friends."""
+    users, has_more = list_followed(user, q, db)
+    return FollowingResponse.model_validate({"users": users, "has_more": has_more})
 
 
 @follow_router.post("/{username}")

@@ -22,6 +22,22 @@ PROFILE_PIC_CONTENT_TYPES = {
     "webp": "image/webp",
 }
 PROFILE_PIC_S3_KEY_PREFIX = "profile_pictures"
+# Banners go through the same checks (type, readable image, metadata stripped).
+PROFILE_BANNER_S3_KEY_PREFIX = "profile_banners"
+
+
+# ── Profile page editor (Phase 6) ──────────────────────────────────────────
+
+# Fonts a theme may pick, by name; the frontend maps each to a system font
+# stack, so no font is ever fetched from another site.
+PROFILE_FONTS = ("system", "serif", "mono", "rounded", "typewriter")
+# WCAG 2.1 AA: body text needs 4.5:1 against its background; links and other
+# large or non-text marks need 3:1.
+MIN_TEXT_CONTRAST = 4.5
+MIN_ACCENT_CONTRAST = 3.0
+
+# Top Friends: MySpace's classic eight, chosen from the people you follow.
+MAX_TOP_FRIENDS = 8
 
 
 # ── Astrology sign (feed mode) ─────────────────────────────────────────────

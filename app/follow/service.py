@@ -1,6 +1,8 @@
 """Follow / unfollow domain service."""
 
-from sqlalchemy import select
+from typing import Any
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import User, followers
@@ -27,3 +29,26 @@ def unfollow_user(current_user: User, user_to_unfollow: User, db: Session) -> No
     """Remove `user_to_unfollow` from `current_user.followed` and persist."""
     current_user.followed.remove(user_to_unfollow)
     db.commit()
+
+
+# The most a "people I follow" lookup returns (the Top Friends picker searches by name).
+FOLLOWING_PAGE_LIMIT = 50
+
+
+def list_followed(user: User, name_prefix: str, db: Session) -> tuple[list[dict], bool]:
+    """People the user follows whose name starts with the prefix, A to Z; (users, has_more)."""
+    escaped = name_prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    rows: list[Any] = (
+        db.query(User.username, User.profile_picture_url)
+        .join(followers, followers.c.followed_id == User.id)
+        .filter(
+            followers.c.follower_id == user.id,
+            User.is_banned == False,  # noqa: E712
+            User.username.ilike(f"{escaped}%", escape="\\"),
+        )
+        .order_by(func.lower(User.username))
+        .limit(FOLLOWING_PAGE_LIMIT + 1)
+        .all()
+    )
+    users = [{"username": r.username, "profile_picture_url": r.profile_picture_url} for r in rows]
+    return users[:FOLLOWING_PAGE_LIMIT], len(users) > FOLLOWING_PAGE_LIMIT
