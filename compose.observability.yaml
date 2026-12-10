@@ -21,7 +21,7 @@
 
 services:
   prometheus:
-    image: prom/prometheus:v3.15.0
+    image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
@@ -60,7 +60,7 @@ services:
 
   # Catches every email Alertmanager sends; nothing leaves the machine.
   mailpit:
-    image: axllent/mailpit:v1.32.0
+    image: axllent/mailpit:v1.33.1
     ports:
       - "127.0.0.1:8025:8025"
     healthcheck:
@@ -86,7 +86,7 @@ services:
   # socket can start a privileged container. Acceptable on a laptop; on ECS
   # the awslogs driver does this job with no socket at all.
   alloy:
-    image: grafana/alloy:v1.21.2
+    image: grafana/alloy:v1.21.3
     command:
       - run
       - --server.http.listen-addr=0.0.0.0:12345
@@ -112,7 +112,7 @@ services:
     # The OTLP exporter retries and Grafana retries until it is ready.
 
   grafana:
-    image: grafana/grafana:13.2.4
+    image: grafana/grafana:13.3.0
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-radshift-local}
       # Read-only viewing without logging in. Fine on 127.0.0.1; never on a

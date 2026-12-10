@@ -36,6 +36,7 @@ TIMEOUT_SECONDS = 120
 def fetch(url: str, sha256: str) -> bytes:
     if not url.startswith("https://"):
         raise SystemExit(f"refusing a non-HTTPS URL: {url}")
+    # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected - only the pinned freedoom_catalog URLs, https checked above, body checked against its SHA-256
     with urllib.request.urlopen(url, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310  # nosec B310 - https only, checked above
         body = response.read()
     got = hashlib.sha256(body).hexdigest()

@@ -10,19 +10,19 @@ dependencies = [
     "anthropic==1.13.0",
     "bcrypt==5.0.0",
     "beautifulsoup4==4.15.0",
-    "boto3==1.43.126",
+    "boto3==1.44.9",
     # Kafka client for post events (app/engagement/, roadmap item 29b). librdkafka inside the wheel.
-    "confluent-kafka==2.16.1",
+    "confluent-kafka==2.16.2",
     "botocore",  # unpinned on purpose: boto3 pins its matching release; uv.lock has the exact version
     "defusedxml==0.7.1",
-    "fastapi==0.162.2",
+    "fastapi==0.165.0",
     "feedparser==6.0.14",
     # The SQLAlchemy tracing instrumentation imports sqlalchemy.ext.asyncio,
     # which needs greenlet; only Playwright (private edition) brought it before.
     "greenlet==3.5.6",
     "httpx==0.28.1",
     "mutagen==1.48.1",
-    "nh3==0.3.7",
+    "nh3==0.3.8",
     "openfeature-provider-flagd==0.6.1",
     "openfeature-sdk==0.10.0",
     "opentelemetry-exporter-otlp-proto-http==1.45.2",
@@ -35,10 +35,10 @@ dependencies = [
     "pillow-heif==1.8.1",
     "prometheus-client==0.26.0",
     "psycopg2-binary==2.9.13",
-    "pydantic==2.14.3",
+    "pydantic==2.14.4",
     "PyJWT==2.15.1",
     "python-dotenv==1.2.4",
-    "python-multipart==0.0.33",
+    "python-multipart==0.0.34",
     "PyYAML==6.0.3",
     "sentry-sdk==2.74.0",
     "SQLAlchemy==2.1.1",
@@ -53,13 +53,13 @@ dev = [
     "pytest==9.2.0",
     "pytest-xdist==3.8.0",
     "pytest-cov==7.1.0",
-    "httpx2==2.16.0",
-    "ruff==0.17.4",
+    "httpx2==2.16.2",
+    "ruff==0.17.6",
     "mypy==2.4.1",
     "types-PyYAML==6.0.12.20260906",
     "pre-commit==4.7.0",
     "bandit[toml]==1.9.4",
-    "moto[ssm]==5.2.5",
+    "moto[ssm]==5.2.6",
 ]
 # Batch analytics with Spark (analytics/, roadmap item 31): ~450 MB and a
 # JVM, so opt-in: `uv sync --group spark`. Not in the API image.
@@ -71,7 +71,7 @@ spark = [
 e2e = [
     "pytest==9.2.0",
     "pytest-playwright==0.10.0",
-    "playwright==1.65.0",
+    "playwright==1.65.2",
     "psycopg2-binary==2.9.13",
     "httpx==0.28.1",
 ]

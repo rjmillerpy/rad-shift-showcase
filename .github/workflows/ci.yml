@@ -24,9 +24,9 @@ jobs:
       # uv pinned like every other tool here (the action defaults to latest).
       # activate-environment puts .venv/bin on PATH, which is where the
       # pre-commit hooks (ruff, bandit, mypy) find their tools.
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.13"
           python-version: "3.12"
           enable-cache: true
           activate-environment: true
@@ -60,9 +60,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.13"
           python-version: "3.12"
           enable-cache: true
           activate-environment: true
@@ -143,9 +143,9 @@ jobs:
         with:
           tflint_version: v0.64.0 # pinned; the action's default is "latest"
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.13"
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: infra/tools/uv.lock
@@ -225,9 +225,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.13"
           python-version: "3.13" # ansible-core 2.22 needs 3.13 or newer
 
       - name: Install ansible-core and ansible-lint (pinned)
@@ -251,9 +251,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          version: "0.13.9"
+          version: "0.13.13"
           python-version: "3.12"
           enable-cache: true
           activate-environment: true
@@ -312,11 +312,11 @@ jobs:
       # Fails on any detection, verified or not: a key that can't be verified
       # (e.g. freshly generated) is still a leak.
       - name: Trufflehog (commits in this push)
-        uses: trufflesecurity/trufflehog@31ce31ee1abbcc7dc8eee5764c17121c3044c8b2 # v3.99.7
+        uses: trufflesecurity/trufflehog@4ef51f69ca6347aaa76a5e64a87eac9c0c909f71 # v3.100.1
         with:
           # The action's scanner image defaults to "latest"; pin it too. Dependabot
           # bumps the `uses:` tag above but not this input: update both together.
-          version: 3.99.7
+          version: 3.100.1
           extra_args: --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude.txt
 
   build:

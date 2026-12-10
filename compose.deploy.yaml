@@ -8,11 +8,21 @@
 # baked in at build time (http://localhost:5000 by default, the frontend
 # repository's NEXT_PUBLIC_API_URL variable), so deploys target the plain
 # stack, not the TLS overlay.
+#
+# The deployed stack is the live app, so each service comes back after a
+# reboot or a Docker restart (unless someone stopped it on purpose).
 
 services:
+  db:
+    restart: unless-stopped
+
+  flagd:
+    restart: unless-stopped
+
   backend:
     image: ${BACKEND_IMAGE:?set by scripts/deploy.py}
     build: !reset null
+    restart: unless-stopped
     # The deploy runs from the runner's checkout, which has no .env; the
     # runner points this at yours.
     env_file: !override
@@ -29,3 +39,4 @@ services:
     image: ${FRONTEND_IMAGE:?set by scripts/deploy.py}
     # No build context needed (it's the other repository's checkout).
     build: !reset null
+    restart: unless-stopped

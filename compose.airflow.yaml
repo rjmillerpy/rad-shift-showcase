@@ -14,6 +14,9 @@ name: radshift-airflow
 services:
   airflow-db:
     image: postgres:16
+    # The scheduler restarts on its own, so its database must too, or it
+    # crash-loops on "could not translate host name airflow-db" after a reboot.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: airflow
       POSTGRES_PASSWORD: airflow-local
