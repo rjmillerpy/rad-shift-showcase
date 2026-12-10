@@ -17,14 +17,14 @@ COMPOSE_FILES="compose.yaml:e2e/compose.e2e.yaml"
 APP_URL=http://localhost:3000
 API_URL=http://localhost:5000
 PORTS=(3000 5000 5433)
-if [ "${E2E_TLS:-0}" = "1" ]; then
+if [[ "${E2E_TLS:-0}" = "1" ]]; then
   # Caddy is the only way in; the app's own ports are not published.
   COMPOSE_FILES="$COMPOSE_FILES:compose.tls.yaml"
   APP_URL=https://app.localhost
   API_URL=https://api.localhost
   PORTS=(80 443 5433)
 fi
-if [ "${E2E_OBS:-0}" = "1" ]; then
+if [[ "${E2E_OBS:-0}" = "1" ]]; then
   COMPOSE_FILES="$COMPOSE_FILES:compose.observability.yaml"
   PORTS+=(3001 8025 9090 9093)
   # Item 26: the backend sends its traces to the overlay's Tempo.
@@ -46,7 +46,7 @@ done
 
 # CI has no .env. Generate a throwaway one, and never touch a real one.
 created_env=0
-if [ ! -f .env ]; then
+if [[ ! -f .env ]]; then
   cp .env.example .env
   sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
   created_env=1
@@ -54,12 +54,12 @@ fi
 
 cleanup() {
   status=$?
-  if [ "$status" -ne 0 ]; then
+  if [[ "$status" -ne 0 ]]; then
     compose logs --no-color > e2e-stack.log 2>&1 || true
     echo "Tests failed; container logs saved to e2e-stack.log" >&2
   fi
   compose down -v --remove-orphans > /dev/null 2>&1 || true
-  if [ "$created_env" -eq 1 ]; then rm -f .env; fi
+  if [[ "$created_env" -eq 1 ]]; then rm -f .env; fi
   rm -f "${ca_file:-}"
   exit "$status"
 }
@@ -71,7 +71,7 @@ echo "== Building and starting the stack"
 compose up -d --build --wait
 
 ca_file=""
-if [ "${E2E_TLS:-0}" = "1" ]; then
+if [[ "${E2E_TLS:-0}" = "1" ]]; then
   # The local CA's root, so the API tests verify certificates instead of
   # skipping verification. (The browser ignores HTTPS errors instead:
   # Chromium only trusts roots installed in an NSS database.)
@@ -80,7 +80,7 @@ if [ "${E2E_TLS:-0}" = "1" ]; then
 fi
 
 headed=()
-if [ "${E2E_HEADED:-0}" = "1" ]; then headed=(--headed --slowmo 300); fi
+if [[ "${E2E_HEADED:-0}" = "1" ]]; then headed=(--headed --slowmo 300); fi
 
 echo "== Running the e2e suite"
 # The resilience test restarts this stack's database through Compose.

@@ -4,6 +4,7 @@ import pytest
 
 from app.widgets.sandbox import (
     BROWSER_OS_COMBOS,
+    MAX_KILL_SWITCH_MS,
     analyze_telemetry,
     create_sandbox_session,
     get_sandbox_configs,
@@ -47,7 +48,29 @@ class TestQuarantineWrapper:
 
     def test_has_kill_switch(self):
         result = wrap_in_quarantine("<p>test</p>", 1)
-        assert "30000" in result or "setTimeout" in result
+        assert "Execution time limit reached" in result
+        assert "}, 30000);" in result
+
+    def test_kill_switch_follows_the_requested_limit(self):
+        result = wrap_in_quarantine("<p>test</p>", 1, kill_after_ms=600_000)
+        assert "}, 600000);" in result
+        assert "}, 30000);" not in result
+
+    def test_no_limit_leaves_out_the_kill_switch(self):
+        result = wrap_in_quarantine("<p>test</p>", 1, kill_after_ms=None)
+        assert "Execution time limit reached" not in result
+        assert "kill_switch" not in result
+        assert "widget_network" in result  # the monitoring itself stays
+
+    @pytest.mark.parametrize("bad", [0, -1, MAX_KILL_SWITCH_MS + 1])
+    def test_rejects_a_limit_setTimeout_cannot_honour(self, bad):
+        with pytest.raises(ValueError, match="kill_after_ms"):
+            wrap_in_quarantine("<p>test</p>", 1, kill_after_ms=bad)
+
+    def test_accepts_the_longest_limit(self):
+        assert f"}}, {MAX_KILL_SWITCH_MS});" in wrap_in_quarantine(
+            "<p>test</p>", 1, kill_after_ms=MAX_KILL_SWITCH_MS
+        )
 
     def test_returns_valid_html(self):
         result = wrap_in_quarantine("<div>widget</div>", 5)

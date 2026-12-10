@@ -20,10 +20,10 @@ docker run --rm --network none -u "$(id -u):$(id -g)" -v "$work/src:/src:ro" -v 
 built=$(sha256sum "$work/out/engine.wasm" | cut -d' ' -f1)
 echo "built     $built"
 echo "committed $ENGINE_WASM_SHA256"
-if [ "${1:-}" = "--write" ]; then
+if [[ "${1:-}" == "--write" ]]; then
   cp "$work/out/engine.wasm" app/widgets/freedoom/engine.wasm
   echo "wrote app/widgets/freedoom/engine.wasm; update ENGINE_WASM_SHA256 in app/widgets/freedoom_catalog.py"
-elif [ "$built" != "$ENGINE_WASM_SHA256" ]; then
+elif [[ "$built" != "$ENGINE_WASM_SHA256" ]]; then
   echo "MISMATCH: the committed engine.wasm is not what this source builds" >&2
   exit 1
 else

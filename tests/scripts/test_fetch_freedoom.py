@@ -57,3 +57,21 @@ def test_keeps_the_game_file_license_and_engine_source(monkeypatch, tmp_path):
     assert (out / "freedoom1.wad").read_bytes() == b"IWAD"
     assert (out / "COPYING-freedoom.txt").read_bytes() == b"BSD"
     assert (out / fetch_freedoom.ENGINE_SOURCE_FILE).read_bytes() == source
+
+
+def test_writes_to_the_checkout_data_folder(monkeypatch):
+    monkeypatch.chdir(fetch_freedoom.DATA_FOLDER.parents[3])  # the repository root
+    assert (
+        fetch_freedoom.destination("app/widgets/freedoom/data")
+        == fetch_freedoom.DATA_FOLDER.resolve()
+    )
+
+
+def test_writes_to_the_image_build_folder():
+    assert fetch_freedoom.destination("/freedoom-data") is fetch_freedoom.IMAGE_DATA
+
+
+@pytest.mark.parametrize("argument", ["/etc", "../../tmp", "/freedoom-data/../etc", "app/widgets"])
+def test_refuses_any_other_folder(argument):
+    with pytest.raises(SystemExit, match="refusing to write"):
+        fetch_freedoom.destination(argument)

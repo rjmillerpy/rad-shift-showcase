@@ -14,13 +14,13 @@ SECRETS=.secrets
 mkdir -p "$SECRETS"
 chmod 700 "$SECRETS"
 
-if [ ! -f "$SECRETS/admin-password" ]; then
+if [[ ! -f "$SECRETS/admin-password" ]]; then
   # No trailing newline: JCasC's readFile keeps it, and it would be part of the password.
   (umask 077 && openssl rand -hex 16 | tr -d "\n" > "$SECRETS/admin-password")
 fi
 
 # The controller's key for the agent: a key pair for this alone.
-if [ ! -f "$SECRETS/agent-key" ]; then
+if [[ ! -f "$SECRETS/agent-key" ]]; then
   ssh-keygen -q -t ed25519 -N "" -C "jenkins-controller@radshift-local" -f "$SECRETS/agent-key"
 fi
 # The agent image authorizes the key it's given in this variable.

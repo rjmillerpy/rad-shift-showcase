@@ -4,6 +4,7 @@ import pytest
 
 from app.auth.models import User
 from app.flags.constants import Flag
+from app.widgets.constants import MAX_SANDBOX_TIME_LIMIT_SECONDS
 from app.widgets.models import Widget
 from app.widgets.views import SERVER_EXECUTION_ENV_VAR
 from tests.widgets._view_helpers import _make_approved_widget
@@ -221,6 +222,31 @@ class TestSandboxEndpoints:
         resp = client.get(f"/widgets/{data['id']}/sandbox")
         assert resp.status_code == 200
         assert "text/html" in resp.headers["content-type"]
+        assert "}, 30000);" in resp.text  # the default 30-second limit
+
+    @pytest.mark.parametrize(
+        ("time_limit", "expected"),
+        [("600", "}, 600000);"), (str(MAX_SANDBOX_TIME_LIMIT_SECONDS), "}, 2147483000);")],
+    )
+    def test_sandbox_render_takes_a_time_limit(
+        self, client, auth_header, create_user, db_session, time_limit, expected
+    ):
+        data = _make_approved_widget(client, auth_header, create_user, db_session, username="sb2")
+        resp = client.get(f"/widgets/{data['id']}/sandbox", params={"time_limit": time_limit})
+        assert resp.status_code == 200
+        assert expected in resp.text
+
+    def test_sandbox_render_time_limit_zero_is_unlimited(
+        self, client, auth_header, create_user, db_session
+    ):
+        data = _make_approved_widget(client, auth_header, create_user, db_session, username="sb3")
+        resp = client.get(f"/widgets/{data['id']}/sandbox", params={"time_limit": 0})
+        assert resp.status_code == 200
+        assert "Execution time limit reached" not in resp.text
+
+    @pytest.mark.parametrize("bad", ["-1", str(MAX_SANDBOX_TIME_LIMIT_SECONDS + 1), "soon"])
+    def test_sandbox_render_rejects_a_bad_time_limit(self, client, bad):
+        assert client.get("/widgets/1/sandbox", params={"time_limit": bad}).status_code == 422
 
     def test_submit_telemetry_requires_auth(self, client):
         resp = client.post("/widgets/1/sandbox/telemetry", json={"events": []})

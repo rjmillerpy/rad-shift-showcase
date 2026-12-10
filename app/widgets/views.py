@@ -3,8 +3,9 @@
 import contextlib
 import os
 from pathlib import Path as FilePath
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy.orm import Session
 
@@ -21,6 +22,8 @@ from app.widgets.compiler import compile_multi_panel, compile_to_html
 from app.widgets.constants import (
     ERROR_ASSET_NOT_FOUND,
     FREEDOOM_ASSET_CACHE_SECONDS,
+    MAX_SANDBOX_TIME_LIMIT_SECONDS,
+    SANDBOX_TIME_LIMIT_SECONDS,
     WIDGET_STORAGE_KEY_PATTERN,
 )
 from app.widgets.executor import execute_python, execute_sql
@@ -422,16 +425,25 @@ def get_sandbox_configs_endpoint() -> SandboxConfigsResponse:
 
 @widget_router.get("/{widget_id}/sandbox", response_class=HTMLResponse)
 def get_sandbox_render(
-    widget_id: int, config_idx: int = 0, db: Session = Depends(get_db)
+    widget_id: int,
+    config_idx: int = 0,
+    time_limit: Annotated[int, Query(ge=0, le=MAX_SANDBOX_TIME_LIMIT_SECONDS)] = (
+        SANDBOX_TIME_LIMIT_SECONDS
+    ),
+    db: Session = Depends(get_db),
 ) -> HTMLResponse:
-    """Render widget in quarantine mode with monitoring."""
+    """Render widget in quarantine mode with monitoring.
+
+    ``time_limit`` is the run's kill switch in seconds; 0 runs it with no limit.
+    """
     from app.widgets.sandbox import wrap_in_quarantine
 
     widget_data = get_widget(widget_id, db)
     if not widget_data:
         return HTMLResponse("<p>Widget not found</p>", status_code=404)
     html = widget_data.get("html_output") or widget_data.get("code", "")
-    quarantined = wrap_in_quarantine(html, widget_id)
+    kill_after_ms = time_limit * 1000 if time_limit else None
+    quarantined = wrap_in_quarantine(html, widget_id, kill_after_ms)
     return HTMLResponse(quarantined)
 
 

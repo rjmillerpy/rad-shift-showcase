@@ -19,3 +19,9 @@ WIDGET_STORAGE_KEY_PATTERN = r"^[A-Za-z0-9_.:-]{1,64}$"
 # Freedoom's files (views.freedoom_asset): a day, since they only change with a release.
 FREEDOOM_ASSET_CACHE_SECONDS = 86_400
 ERROR_ASSET_NOT_FOUND = "No such file"
+
+# Quarantine sandbox runs (views.get_sandbox_render): the default kill switch in
+# seconds, and the most a reviewer can ask for (setTimeout's ceiling, about
+# 24.8 days). 0 means no limit.
+SANDBOX_TIME_LIMIT_SECONDS = 30
+MAX_SANDBOX_TIME_LIMIT_SECONDS = 2_147_483

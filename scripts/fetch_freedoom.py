@@ -7,7 +7,8 @@ play Freedoom from a checkout:
     uv run python scripts/fetch_freedoom.py app/widgets/freedoom/data
 
 Anything whose SHA-256 differs from the pins in app/widgets/freedoom_catalog.py
-is refused and the build fails.
+is refused and the build fails. It writes only to one of DESTINATIONS: the
+checkout's data folder or the image build's /freedoom-data.
 """
 
 import hashlib
@@ -20,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.widgets.freedoom_catalog import (  # noqa: E402
+    DATA_FOLDER,
     ENGINE_SOURCE_FILE,
     ENGINE_SOURCE_SHA256,
     ENGINE_SOURCE_URL,
@@ -31,6 +33,10 @@ from app.widgets.freedoom_catalog import (  # noqa: E402
 )
 
 TIMEOUT_SECONDS = 120
+# Where the files may go: the checkout's data folder (served in development)
+# and the Dockerfile's freedoom stage, copied from there into the image.
+IMAGE_DATA = Path("/freedoom-data")
+DESTINATIONS = (DATA_FOLDER.resolve(), IMAGE_DATA)
 
 
 def fetch(url: str, sha256: str) -> bytes:
@@ -55,5 +61,19 @@ def main(out: Path) -> None:
     print(f"Freedoom {GAME_RELEASE} and the engine's source are in {out}")
 
 
+def destination(argument: str) -> Path:
+    """The allowed folder the argument names; anything else is refused.
+
+    Returns the allowlisted path itself, never one built from the argument, so
+    a path like ../../etc can't steer where the files are written.
+    """
+    wanted = Path(argument).resolve()
+    for allowed in DESTINATIONS:
+        if wanted == allowed:
+            return allowed
+    choices = ", ".join(str(path) for path in DESTINATIONS)
+    raise SystemExit(f"refusing to write to {wanted}: use one of {choices}")
+
+
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(destination(sys.argv[1]))
