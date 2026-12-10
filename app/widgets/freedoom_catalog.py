@@ -51,9 +51,12 @@ FREEDOOM_WIDGETS: list[dict] = [
         "key": "game-freedoom",
         "title": "Freedoom",
         "description": (
-            "The free, open-source first-person shooter. Arrows move, Ctrl fires, "
-            "Space opens doors. Freedoom (BSD) on doomgeneric (GPL-2.0): source "
-            f"and licenses at {ASSET_PATH}/SOURCE.txt"
+            "The free, open-source first-person shooter. Arrows move and turn, "
+            "Ctrl fires, Space opens doors and presses switches, Shift runs, "
+            "Alt + arrows strafes, 1-7 pick a weapon, Tab shows the map, Esc opens "
+            "the menu. Find each level's EXIT switch; coloured doors need the "
+            "matching keycard. Full controls under the game. Freedoom (BSD) on "
+            f"doomgeneric (GPL-2.0): source and licenses at {ASSET_PATH}/SOURCE.txt"
         ),
         "category": "game",
         "icon_emoji": "\U0001f47e",
