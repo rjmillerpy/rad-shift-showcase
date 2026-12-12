@@ -16,6 +16,7 @@ class ReportTarget(StrEnum):
     BLOG = "blog"  # blog_id
     PROFILE_PICTURE = "profile_picture"  # reported_user_id
     PROFILE_BANNER = "profile_banner"  # reported_user_id
+    PROFILE_CANVAS = "profile_canvas"  # reported_user_id
 
 
 class AdminAction(Base):

@@ -12,7 +12,12 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from app.common.schema import FrozenModel
 from app.posts.schema import PostResponse
 
-from .constants import MAX_TOP_FRIENDS, MAX_USERNAME_PATH_LEN
+from .constants import (
+    CANVAS_MAX_CSS_CHARS,
+    CANVAS_MAX_HTML_CHARS,
+    MAX_TOP_FRIENDS,
+    MAX_USERNAME_PATH_LEN,
+)
 from .theme import theme_problems
 
 SlopFilterMode = Literal["hide", "dim", "show", "only", "all_slop"]
@@ -160,6 +165,7 @@ class ProfileResponse(FrozenModel):
     banner_url: str | None = None
     theme: ProfileTheme | None = None
     top_friends: list[TopFriend] = []
+    has_canvas: bool = False
     posts: list[PostResponse]
 
 
@@ -170,6 +176,21 @@ class ProfilePictureResponse(FrozenModel):
 
 class TopFriendsResponse(FrozenModel):
     top_friends: list[TopFriend]
+
+
+class ProfileCanvas(BaseModel):
+    """A profile canvas as its owner wrote it: HTML and CSS, both optional."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    html: str = Field(default="", max_length=CANVAS_MAX_HTML_CHARS)
+    css: str = Field(default="", max_length=CANVAS_MAX_CSS_CHARS)
+
+
+class CanvasPreviewResponse(FrozenModel):
+    """The page the canvas frame would show: cleaned, policy included."""
+
+    document: str
 
 
 class ProfilePictureReportResponse(FrozenModel):

@@ -33,6 +33,9 @@
     var height = contentHeight();
     if (height === last || height <= 0) return;
     last = height;
+    // A sandboxed frame has no origin to name its parent by, and a height is
+    // nothing secret; only RadShift pages may embed it (frame-ancestors).
+    // nosemgrep: javascript.browser.security.wildcard-postmessage-configuration.wildcard-postmessage-configuration - a height only; frame-ancestors limits who embeds it
     window.parent.postMessage({ type: SIZE, height: height }, "*");
   }
 

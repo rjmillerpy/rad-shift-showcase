@@ -41,6 +41,11 @@ class User(Base):
     banner_url = Column(String, nullable=True)
     profile_theme = Column(JSON, nullable=True)
     top_friend_ids = Column(JSON, nullable=True)
+    # The profile canvas: the user's own HTML and CSS as written. Cleaned and
+    # locked down each time it's shown (app/profile/canvas.py), never stored
+    # cleaned, so a stricter cleaner applies to every canvas at once.
+    profile_canvas_html = Column(Text, nullable=True)
+    profile_canvas_css = Column(Text, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     is_banned = Column(Boolean, default=False, nullable=False)
 

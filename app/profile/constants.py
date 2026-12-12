@@ -39,6 +39,10 @@ MIN_ACCENT_CONTRAST = 3.0
 # Top Friends: MySpace's classic eight, chosen from the people you follow.
 MAX_TOP_FRIENDS = 8
 
+# Profile canvas source limits, in characters (each).
+CANVAS_MAX_HTML_CHARS = 20_000
+CANVAS_MAX_CSS_CHARS = 20_000
+
 
 # ── Astrology sign (feed mode) ─────────────────────────────────────────────
 

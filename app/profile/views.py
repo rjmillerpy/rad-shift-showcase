@@ -1,5 +1,7 @@
 """Profile API endpoints — /me, /me/*-settings, uploads, the page editor, /{username}."""
 
+from collections.abc import Callable
+
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
 from sqlalchemy.orm import Session
 
@@ -13,6 +15,7 @@ from app.common.schema import MessageResponse
 from app.common.utils import get_user
 from app.posts.schema import ReportRequest
 
+from .canvas_views import canvas_router
 from .constants import (
     DEFAULT_AGORA_SETTINGS,
     DEFAULT_ALGO_SETTINGS,
@@ -44,6 +47,7 @@ from .service import (
     _upload_profile_picture,
     apply_settings_update,
     get_merged_settings,
+    has_canvas,
     remove_banner,
     set_theme,
     stored_theme,
@@ -238,7 +242,7 @@ def report_profile_picture(
     db: Session = Depends(get_db),
 ) -> ProfilePictureReportResponse:
     """Report someone's profile picture to the moderators (admin reports queue)."""
-    return _report_profile_image(ReportTarget.PROFILE_PICTURE, username, body, user, db)
+    return _report_profile_part(ReportTarget.PROFILE_PICTURE, username, body, user, db)
 
 
 @profile_router.post("/{username}/report-banner")
@@ -249,22 +253,34 @@ def report_profile_banner(
     db: Session = Depends(get_db),
 ) -> ProfilePictureReportResponse:
     """Report someone's profile banner to the moderators (admin reports queue)."""
-    return _report_profile_image(ReportTarget.PROFILE_BANNER, username, body, user, db)
+    return _report_profile_part(ReportTarget.PROFILE_BANNER, username, body, user, db)
 
 
-# What each reportable profile image is called, and the column that holds it.
-_PROFILE_IMAGES = {
-    ReportTarget.PROFILE_PICTURE: ("picture", "profile_picture_url"),
-    ReportTarget.PROFILE_BANNER: ("banner", "banner_url"),
+@profile_router.post("/{username}/report-canvas")
+def report_profile_canvas(
+    body: ReportRequest,
+    username: str = Path(..., min_length=1, max_length=MAX_USERNAME_PATH_LEN),
+    user: User = Depends(verified_user),
+    db: Session = Depends(get_db),
+) -> ProfilePictureReportResponse:
+    """Report someone's profile layout (their own HTML and CSS) to the moderators."""
+    return _report_profile_part(ReportTarget.PROFILE_CANVAS, username, body, user, db)
+
+
+# What each reportable part of a profile is called, and whether a user has one.
+_PROFILE_PARTS: dict[ReportTarget, tuple[str, Callable[[User], bool]]] = {
+    ReportTarget.PROFILE_PICTURE: ("picture", lambda owner: bool(owner.profile_picture_url)),
+    ReportTarget.PROFILE_BANNER: ("banner", lambda owner: bool(owner.banner_url)),
+    ReportTarget.PROFILE_CANVAS: ("layout", has_canvas),
 }
 
 
-def _report_profile_image(
+def _report_profile_part(
     target: ReportTarget, username: str, body: ReportRequest, user: User, db: Session
 ) -> ProfilePictureReportResponse:
-    label, column = _PROFILE_IMAGES[target]
+    label, present = _PROFILE_PARTS[target]
     owner = get_user(username, db)
-    if owner is None or owner.is_banned or not getattr(owner, column):
+    if owner is None or owner.is_banned or not present(owner):
         raise HTTPException(status_code=404, detail=f"Profile {label} not found")
     if owner.id == user.id:
         raise HTTPException(status_code=400, detail=f"You can't report your own {label}")
@@ -296,3 +312,9 @@ def get_user_profile(
     except AuthJWTException:
         current_user = None  # Public read; unauth OK by design.
     return ProfileResponse.model_validate(_get_user_profile(user, current_user=current_user, db=db))
+
+
+# The canvas endpoints (canvas_views.py) ride on this router: one router per
+# prefix (app/main.py). Each has two or more segments, so the single-segment
+# /{username} catch-all above never takes them.
+profile_router.include_router(canvas_router)

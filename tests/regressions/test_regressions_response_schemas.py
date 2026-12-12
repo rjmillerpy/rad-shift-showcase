@@ -37,6 +37,7 @@ _NON_JSON = {
     ("GET", "/widgets/{widget_id}/render"): "text/html",
     ("GET", "/widgets/{widget_id}/sandbox"): "text/html",
     ("GET", "/widgets/sdk.js"): "application/javascript",
+    ("GET", "/profile/{username}/canvas"): "text/html",
     ("GET", "/widgets/assets/freedoom/{name}"): "application/octet-stream",
 }
 

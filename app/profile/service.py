@@ -62,6 +62,7 @@ def _get_user_profile(
         "profile_picture_url": user.profile_picture_url,
         "zodiac_sign": user.zodiac_sign,
         "banner_url": user.banner_url,
+        "has_canvas": has_canvas(user),
         "theme": stored_theme(user),
         "top_friends": top_friends_of(user, db),
         "posts": [asdict(pr) for pr in post_responses],
@@ -202,3 +203,14 @@ def apply_settings_update(
     setattr(user, attr_name, current)
     db.commit()
     return {**defaults, **current}
+
+
+def has_canvas(user: User) -> bool:
+    return bool(user.profile_canvas_html or user.profile_canvas_css)
+
+
+def set_canvas(user: User, html: str, css: str, db: Session) -> None:
+    """Save the canvas source as written; blank HTML and CSS remove it."""
+    user.profile_canvas_html = html or None  # type: ignore[assignment]
+    user.profile_canvas_css = css or None  # type: ignore[assignment]
+    db.commit()

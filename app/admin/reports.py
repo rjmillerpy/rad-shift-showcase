@@ -21,6 +21,7 @@ TARGET_COLUMNS: dict[ReportTarget, InstrumentedAttribute[int | None]] = {
     ReportTarget.BLOG: Report.blog_id,
     ReportTarget.PROFILE_PICTURE: Report.reported_user_id,
     ReportTarget.PROFILE_BANNER: Report.reported_user_id,
+    ReportTarget.PROFILE_CANVAS: Report.reported_user_id,
 }
 
 
