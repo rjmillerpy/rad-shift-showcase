@@ -142,8 +142,13 @@ class TestTopFriends:
             "/profile/me/top-friends", json={"usernames": ["carol", "bob"]}, headers=friends
         )
         expected = [
-            {"username": "carol", "profile_picture_url": None},
-            {"username": "bob", "profile_picture_url": None},
+            {
+                "username": name,
+                "profile_picture_url": None,
+                "streak_days": 0,
+                "streak_at_risk": False,
+            }
+            for name in ("carol", "bob")
         ]
         assert resp.json() == {"top_friends": expected}
         assert client.get("/profile/me/top-friends", headers=friends).json() == resp.json()

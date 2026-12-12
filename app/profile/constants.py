@@ -136,3 +136,8 @@ DEFAULT_AGORA_SETTINGS: dict = {
     "compact_mode": False,
     "theme": "classic",
 }
+
+# Streaks and badges (Phase 6). Days are UTC days (unix time // 86 400).
+SECONDS_PER_DAY = 86_400
+# How far back streaks and badges look, so every query stays bounded.
+STREAK_WINDOW_DAYS = 400

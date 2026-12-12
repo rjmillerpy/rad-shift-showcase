@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User, followers
 
 from .constants import MAX_TOP_FRIENDS
+from .streaks import friend_streak
 
 
 class TopFriendsError(ValueError):
@@ -20,7 +21,7 @@ class TopFriendsError(ValueError):
 
 
 def top_friends_of(user: User, db: Session) -> list[dict]:
-    """The user's Top Friends, in their order, as username and picture."""
+    """The user's Top Friends, in their order: username, picture and your streak together."""
     saved: list[Any] = user.top_friend_ids or []  # type: ignore[assignment]
     stored = [friend_id for friend_id in saved if isinstance(friend_id, int)]
     if not stored:
@@ -36,11 +37,20 @@ def top_friends_of(user: User, db: Session) -> list[dict]:
         .all()
     )
     by_id = {row.id: row for row in rows}
-    return [
-        {"username": by_id[i].username, "profile_picture_url": by_id[i].profile_picture_url}
-        for i in stored
-        if i in by_id
-    ]
+    friends = []
+    for friend_id in stored:
+        if friend_id not in by_id:
+            continue
+        streak = friend_streak(int(user.id), friend_id, db)
+        friends.append(
+            {
+                "username": by_id[friend_id].username,
+                "profile_picture_url": by_id[friend_id].profile_picture_url,
+                "streak_days": streak.days,
+                "streak_at_risk": streak.at_risk,
+            }
+        )
+    return friends
 
 
 def set_top_friends(user: User, usernames: list[str], db: Session) -> list[dict]:

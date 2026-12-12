@@ -5,6 +5,7 @@ primitive used by the four settings endpoints (algo, bubble, chronicle, agora).
 
 import logging
 import re
+import time
 from dataclasses import asdict
 from datetime import UTC, datetime
 
@@ -16,6 +17,7 @@ from app.auth.models import User
 from app.common.images import InvalidImageError, strip_metadata
 from app.common.s3 import upload_fileobj_to_s3
 
+from .badges import earned_badges, gather_facts
 from .constants import (
     ALLOWED_PROFILE_PIC_EXTENSIONS,
     MAX_USER_POSTS_ON_PROFILE,
@@ -24,6 +26,7 @@ from .constants import (
     PROFILE_PIC_S3_KEY_PREFIX,
 )
 from .schema import ProfileData, ProfileTheme
+from .streaks import current_streak, posting_days, utc_day
 from .top_friends import top_friends_of
 
 logger = logging.getLogger(__name__)
@@ -56,6 +59,12 @@ def _get_user_profile(
         .all()
     )
     post_responses = build_post_responses(posts, current_user, db)
+    friends = top_friends_of(user, db)
+    now = int(time.time())
+    days = posting_days(int(user.id), db, now)
+    streak = current_streak(days, utc_day(now))
+    best_friend_streak = max((f["streak_days"] for f in friends), default=0)
+    facts = gather_facts(user, days, has_canvas(user), best_friend_streak, db)
     return {
         "username": user.username,
         "bio": user.bio,
@@ -64,7 +73,9 @@ def _get_user_profile(
         "banner_url": user.banner_url,
         "has_canvas": has_canvas(user),
         "theme": stored_theme(user),
-        "top_friends": top_friends_of(user, db),
+        "top_friends": friends,
+        "posting_streak": {"days": streak.days, "at_risk": streak.at_risk},
+        "badges": earned_badges(facts),
         "posts": [asdict(pr) for pr in post_responses],
     }
 

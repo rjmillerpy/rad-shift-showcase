@@ -79,6 +79,21 @@ class TopFriendsRequest(BaseModel):
 class TopFriend(FrozenModel):
     username: str
     profile_picture_url: str | None
+    # Days in a row you've both replied to, quoted or reposted each other.
+    streak_days: int = 0
+    streak_at_risk: bool = False  # alive, but not yet kept up today (UTC)
+
+
+class StreakOut(FrozenModel):
+    days: int = 0
+    at_risk: bool = False
+
+
+class BadgeOut(FrozenModel):
+    id: str
+    emoji: str
+    name: str
+    description: str
 
 
 class ProfileData(BaseModel):
@@ -166,6 +181,8 @@ class ProfileResponse(FrozenModel):
     theme: ProfileTheme | None = None
     top_friends: list[TopFriend] = []
     has_canvas: bool = False
+    posting_streak: StreakOut = StreakOut()
+    badges: list[BadgeOut] = []
     posts: list[PostResponse]
 
 

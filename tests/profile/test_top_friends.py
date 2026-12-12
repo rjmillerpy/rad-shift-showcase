@@ -38,7 +38,12 @@ def test_carries_each_friends_picture(people, db_session):
     bob.profile_picture_url = "https://bucket.example/bob.jpg"
     db_session.commit()
     (friend,) = set_top_friends(alice, ["bob"], db_session)
-    assert friend == {"username": "bob", "profile_picture_url": "https://bucket.example/bob.jpg"}
+    assert friend == {
+        "username": "bob",
+        "profile_picture_url": "https://bucket.example/bob.jpg",
+        "streak_days": 0,
+        "streak_at_risk": False,
+    }
 
 
 @pytest.mark.parametrize(
