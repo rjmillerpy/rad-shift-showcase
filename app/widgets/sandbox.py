@@ -20,6 +20,7 @@ from ._sandbox_telemetry import (  # re-exported public API (backwards compat)
     _extract_domain,
     analyze_telemetry,
 )
+from .size_reporter import SIZE_REPORTER_JS
 
 logger = logging.getLogger(__name__)
 
@@ -265,6 +266,7 @@ _QUARANTINE_PAGE_TEMPLATE = """<!DOCTYPE html>
 <style>*{{margin:0;padding:0;box-sizing:border-box}}body{{overflow:hidden}}</style>
 </head><body>
 {monitoring_js}
+<script>{size_reporter_js}</script>
 {html}
 </body></html>"""
 
@@ -279,6 +281,7 @@ def wrap_in_quarantine(
     - Blocks service-worker registrations.
     - Monitors timer and DOM-mutation counts.
     - Posts telemetry to the parent window via postMessage.
+    - Reports the content height, so the review window can grow to fit.
     - Stops the widget after ``kill_after_ms`` (``None``: no time limit).
     """
     if kill_after_ms is not None and not 1 <= kill_after_ms <= MAX_KILL_SWITCH_MS:
@@ -295,7 +298,9 @@ def wrap_in_quarantine(
         INITIAL_TELEMETRY_DELAY_MS=INITIAL_TELEMETRY_DELAY_MS,
         kill_switch_js=kill_switch_js,
     )
-    return _QUARANTINE_PAGE_TEMPLATE.format(monitoring_js=monitoring_js, html=html)
+    return _QUARANTINE_PAGE_TEMPLATE.format(
+        monitoring_js=monitoring_js, size_reporter_js=SIZE_REPORTER_JS, html=html
+    )
 
 
 def create_sandbox_session(widget_id: int, browser_config: dict) -> dict:

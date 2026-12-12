@@ -76,6 +76,13 @@ class TestQuarantineWrapper:
         result = wrap_in_quarantine("<div>widget</div>", 5)
         assert result.strip().startswith("<!DOCTYPE html>") or "<html" in result
 
+    def test_reports_its_height_before_the_widget_runs(self):
+        from app.widgets.size_reporter import SIZE_REPORTER_JS
+
+        html = wrap_in_quarantine("<p id='w'>hi</p>", widget_id=1)
+        assert SIZE_REPORTER_JS in html
+        assert html.index(SIZE_REPORTER_JS) < html.index("<p id='w'>")
+
 
 class TestSandboxSession:
     def test_creates_session_with_id(self):

@@ -80,6 +80,7 @@ from app.widgets.service import (
     update_widget,
     viewer_state,
 )
+from app.widgets.size_reporter import SIZE_REPORTER_JS
 from app.widgets.templates import BUILTIN_TEMPLATES
 
 widget_router = APIRouter()
@@ -115,8 +116,9 @@ def browse_widgets(
     return WidgetPageResponse.model_validate({"widgets": widgets, "has_more": has_more})
 
 
-# The SDK every rendered widget loads (radshift.storage). Read once at import.
-WIDGET_SDK_JS = (FilePath(__file__).parent / "sdk.js").read_text()
+# The SDK every rendered widget loads (radshift.storage, plus the height
+# reporter that lets its frame fit the content). Read once at import.
+WIDGET_SDK_JS = (FilePath(__file__).parent / "sdk.js").read_text() + SIZE_REPORTER_JS
 SDK_CACHE_SECONDS = 300
 WIDGET_SDK_TAG = '<script src="/widgets/sdk.js"></script>'
 StorageKey = Path(pattern=WIDGET_STORAGE_KEY_PATTERN)

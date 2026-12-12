@@ -68,3 +68,9 @@ class TestSdk:
     )  # fmt: skip
     def test_with_sdk_puts_it_first(self, html, expected):
         assert with_sdk(html) == expected
+
+
+def test_the_sdk_carries_the_height_reporter(client):
+    from app.widgets.size_reporter import SIZE_REPORTER_JS
+
+    assert SIZE_REPORTER_JS in client.get("/widgets/sdk.js").text
