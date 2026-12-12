@@ -17,7 +17,12 @@ SEMGREP_RULESETS=(p/default p/python p/typescript p/react)
 # ecdsa in Checkov's tool environment: a timing side channel in ECDSA signing,
 # no fix released (the maintainers treat side channels as out of scope).
 # Checkov runs locally on our own Terraform and signs nothing.
-TOOLS_IGNORED_VULNS=(PYSEC-2026-1325)
+# orjson in the same environment (Checkov -> cloudsplaining -> policy-sentry):
+# memory-safety bugs in dumps/loads on attacker-controlled JSON, reported
+# 2026-12-12 with no fix released. Checkov reads only our own Terraform, and
+# the app itself doesn't use orjson (its audit above is clean). Drop these
+# once a fixed orjson is out and infra/tools/uv.lock picks it up.
+TOOLS_IGNORED_VULNS=(PYSEC-2026-1325 PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406)
 
 semgrep_scan() {
   echo "== Semgrep"
