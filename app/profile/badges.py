@@ -2,12 +2,14 @@
 
 Every badge is a check over the same bounded facts, so a badge appears the
 moment it's earned, also counts what happened before badges existed, and
-can't be granted by hand or faked. Nothing rewards getting ratioed, piling
-on or bulk posting: badges mark taking part, making things and friendship.
+can't be granted by hand or faked. Nothing rewards getting ratioed or bulk
+posting: badges mark taking part, making things and friendship. The one for
+ratio-ing someone shows only for people who turned Dunk mode on.
 Negative badges (Scarlet Letters) come later and work differently: given by
 moderators, appealable, expiring.
 """
 
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -17,8 +19,10 @@ from sqlalchemy.orm import Query, Session
 
 from app.auth.models import User, followers
 from app.posts.models import PostModel
+from app.posts.ratio import ratios_won
 from app.widgets.models import Widget
 
+from .constants import STREAK_WINDOW_DAYS
 from .streaks import longest_run
 
 WEEK_STREAK_DAYS = 7
@@ -42,6 +46,8 @@ class Facts:
     has_canvas: bool
     best_friend_streak: int
     follower_count: int
+    dunk_mode: bool
+    ratios_won: int
 
 
 @dataclass(frozen=True)
@@ -74,6 +80,9 @@ BADGES: tuple[Badge, ...] = (
           lambda f: f.best_friend_streak >= BEST_FRIENDS_STREAK_DAYS),
     Badge("followed", "📣", "Followed", f"{FOLLOWED_BY} people follow them.",
           lambda f: f.follower_count >= FOLLOWED_BY),
+    # Only for people who opted into Dunk mode: ratios are pile-ons otherwise.
+    Badge("ratio", "🏀", "Ratio", "A reply that out-liked the post it ratioed.",
+          lambda f: f.dunk_mode and f.ratios_won > 0),
 )  # fmt: skip
 
 
@@ -107,6 +116,12 @@ def gather_facts(
         best_friend_streak=best_friend_streak,
         follower_count=scalar(
             db.query(func.count()).select_from(followers).filter(followers.c.followed_id == user.id)
+        ),
+        dunk_mode=bool(user.dunk_mode),
+        ratios_won=(
+            len(ratios_won(int(user.id), db, int(time.time()), STREAK_WINDOW_DAYS, 1))
+            if user.dunk_mode
+            else 0
         ),
     )
 

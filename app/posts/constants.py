@@ -129,3 +129,13 @@ MAX_REPORT_REASON_LENGTH = 500
 # approved widget renders), and what the API says otherwise.
 WIDGET_APPROVED = "approved"
 ERROR_WIDGET_NOT_SHAREABLE = "That widget can't be shared: it isn't in the store."
+
+# Ratios and Dunk mode (Phase 6). A post is ratioed when its replies
+# outnumber its likes and it has at least RATIO_MIN_REPLIES of them
+# (decided 2026-12-04).
+RATIO_MIN_REPLIES = 10
+# Dunks look back this far, show at most this many at once, and remember
+# this many already shown.
+DUNK_WINDOW_DAYS = 30
+MAX_DUNKS_AT_ONCE = 5
+MAX_DUNKS_REMEMBERED = 200

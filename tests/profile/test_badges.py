@@ -14,7 +14,8 @@ from app.profile.badges import (
 )
 
 NOTHING = Facts(has_posted=False, posting_days=set(), replies=0, most_likes=0,
-                approved_widgets=0, has_canvas=False, best_friend_streak=0, follower_count=0)  # fmt: skip
+                approved_widgets=0, has_canvas=False, best_friend_streak=0, follower_count=0,
+                dunk_mode=False, ratios_won=0)  # fmt: skip
 
 
 def _ids(**changes):
@@ -37,10 +38,16 @@ def test_nothing_done_nothing_earned():
         ({"has_canvas": True}, "page_artist"),
         ({"best_friend_streak": 30}, "best_friends"),
         ({"follower_count": 100}, "followed"),
+        ({"dunk_mode": True, "ratios_won": 1}, "ratio"),
     ],
 )
 def test_each_badge_has_its_threshold(changes, badge):
     assert badge in _ids(**changes)
+
+
+def test_the_ratio_badge_needs_dunk_mode():
+    assert "ratio" not in _ids(ratios_won=3)  # opted out: no badge for a pile-on
+    assert "ratio" not in _ids(dunk_mode=True)
 
 
 def test_one_short_is_not_enough():

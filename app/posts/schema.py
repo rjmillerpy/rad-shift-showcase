@@ -4,12 +4,13 @@ as the single source of truth).
 """
 
 from dataclasses import dataclass
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.common.schema import FrozenModel
 
-from .constants import MAX_POST_TEXT_CHARS, MAX_REPORT_REASON_LENGTH
+from .constants import MAX_DUNKS_AT_ONCE, MAX_POST_TEXT_CHARS, MAX_REPORT_REASON_LENGTH
 from .models import MAX_TOPIC_LENGTH
 
 
@@ -208,3 +209,33 @@ class FollowedTopicsResponse(FrozenModel):
 
 class TopicRequest(BaseModel):
     topic: str = Field(..., min_length=1, max_length=MAX_TOPIC_LENGTH)
+
+
+DunkKey = Annotated[str, StringConstraints(pattern=r"^[rw]:\d{1,12}$")]
+
+
+class Dunk(FrozenModel):
+    """A ratio moment to play once: you were ratioed, or you ratioed someone."""
+
+    key: DunkKey
+    kind: Literal["ratioed", "you_ratioed"]
+    post_id: int
+    post_text: str
+    post_author: str
+    reply_text: str | None = None  # your winning reply, for "you_ratioed"
+
+
+class DunksResponse(FrozenModel):
+    dunks: list[Dunk]
+
+
+class DunksSeenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    keys: list[DunkKey] = Field(max_length=MAX_DUNKS_AT_ONCE)
+
+
+class DunkModeSetting(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool

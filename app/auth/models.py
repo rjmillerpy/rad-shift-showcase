@@ -46,6 +46,10 @@ class User(Base):
     # cleaned, so a stricter cleaner applies to every canvas at once.
     profile_canvas_html = Column(Text, nullable=True)
     profile_canvas_css = Column(Text, nullable=True)
+    # Dunk mode (opt-in): a dunk animation when you're ratioed or ratio
+    # someone (app/posts/ratio.py), and the keys of the ones already shown.
+    dunk_mode = Column(Boolean, default=False, nullable=False, server_default="false")
+    dunks_seen = Column(JSON, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     is_banned = Column(Boolean, default=False, nullable=False)
 
