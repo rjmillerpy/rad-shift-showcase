@@ -119,7 +119,7 @@ def live_stories(owner: User, viewer: User | None, db: Session, now: int) -> lis
     stories = (
         db.query(Story)
         .filter(Story.user_id == owner.id, _live(now))
-        .order_by(Story.created_at)
+        .order_by(Story.created_at, Story.id)
         .all()
     )
     seen: set[int] = set()

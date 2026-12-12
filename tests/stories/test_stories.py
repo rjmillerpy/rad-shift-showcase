@@ -124,6 +124,12 @@ class TestWatching:
         assert [s["seen"] for s in _stories(client, "ann", ben)] == [True, False]
         assert client.get("/profile/ann", headers=ben).json()["stories_seen"] is False
 
+    def test_same_second_keeps_posting_order(self, client, ann, db_session):
+        ids = [_post(client, ann, text=t).json()["id"] for t in ("first", "second", "third")]
+        db_session.query(Story).update({"created_at": int(time.time()) - 30})
+        db_session.commit()
+        assert [s["id"] for s in _stories(client, "ann")] == ids
+
     def test_anyone_can_watch_without_logging_in(self, client, ann):
         _post(client, ann, text="hello world")
         assert [s["text"] for s in _stories(client, "ann")] == ["hello world"]
