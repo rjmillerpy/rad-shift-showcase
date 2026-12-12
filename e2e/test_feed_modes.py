@@ -4,6 +4,7 @@ Newspaper is the first mode built on ModeShell + useFeed (frontend
 src/components/feedMode/); Mosaic was moved onto it. Nothing is mocked.
 """
 
+import re
 import uuid
 
 import httpx
@@ -201,5 +202,6 @@ def test_a_dungeon_wall_shows_a_post_from_the_readers_feed(
     _post(api, verified_user["access_token"], f"Scratched in stone {uuid.uuid4().hex[:6]}.")
     _amble_ready(page, api, verified_user["access_token"])
     _face(page, "dungeon-1-scratch-1")
-    post = page.get_by_test_id("amble-dialogue-post-text")
-    expect(post).not_to_be_empty()
+    # Some feed post, by its author: the stack is shared, so it may be another
+    # test's post, even one behind a content warning (no text until opened).
+    expect(page.get_by_test_id("amble-dialogue-speaker")).to_have_text(re.compile(r"^@\S+$"))
