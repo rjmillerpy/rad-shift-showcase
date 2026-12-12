@@ -45,6 +45,9 @@ def _get_user_profile(
 ) -> dict:
     from app.posts.models import PostModel
     from app.posts.serializer import build_post_responses
+    from app.stories.service import story_summary  # it stores pictures through this module
+
+    from .music_views import stored_music
 
     if db is None:
         db = Session.object_session(user)
@@ -65,6 +68,8 @@ def _get_user_profile(
     streak = current_streak(days, utc_day(now))
     best_friend_streak = max((f["streak_days"] for f in friends), default=0)
     facts = gather_facts(user, days, has_canvas(user), best_friend_streak, db)
+    story_count, stories_seen = story_summary(user, current_user, db, now)
+    music = stored_music(user)
     return {
         "username": user.username,
         "bio": user.bio,
@@ -76,6 +81,10 @@ def _get_user_profile(
         "top_friends": friends,
         "posting_streak": {"days": streak.days, "at_risk": streak.at_risk},
         "badges": earned_badges(facts),
+        "music_links": music["links"],
+        "profile_song": music["song"],
+        "story_count": story_count,
+        "stories_seen": stories_seen,
         "posts": [asdict(pr) for pr in post_responses],
     }
 
@@ -127,7 +136,7 @@ def _upload_profile_picture(
     file = files.get("file")
     if not file:
         return False, "File not found"
-    success, url_or_error = _store_public_image(user, file, PROFILE_PIC_S3_KEY_PREFIX)
+    success, url_or_error = store_public_image(user, file, PROFILE_PIC_S3_KEY_PREFIX)
     if success:
         user.profile_picture_url = url_or_error
         db.commit()
@@ -136,7 +145,7 @@ def _upload_profile_picture(
 
 def upload_banner(user: User, file: UploadFile, db: Session) -> tuple[bool, str]:
     """Store a new banner the same way as a profile picture; (ok, url or error)."""
-    success, url_or_error = _store_public_image(user, file, PROFILE_BANNER_S3_KEY_PREFIX)
+    success, url_or_error = store_public_image(user, file, PROFILE_BANNER_S3_KEY_PREFIX)
     if success:
         user.banner_url = url_or_error
         db.commit()
@@ -148,7 +157,7 @@ def remove_banner(user: User, db: Session) -> None:
     db.commit()
 
 
-def _store_public_image(user: User, file: UploadFile, key_prefix: str) -> tuple[bool, str]:
+def store_public_image(user: User, file: UploadFile, key_prefix: str) -> tuple[bool, str]:
     """Check, clean and upload an image anyone can see; (ok, url or error)."""
 
     extension = _extension_of(file.filename or "")

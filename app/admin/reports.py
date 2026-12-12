@@ -22,11 +22,17 @@ TARGET_COLUMNS: dict[ReportTarget, InstrumentedAttribute[int | None]] = {
     ReportTarget.PROFILE_PICTURE: Report.reported_user_id,
     ReportTarget.PROFILE_BANNER: Report.reported_user_id,
     ReportTarget.PROFILE_CANVAS: Report.reported_user_id,
+    ReportTarget.STORY: Report.story_id,
 }
 
 
 def file_report(
-    target: ReportTarget, target_id: int, reporter: User, reason: str, db: Session
+    target: ReportTarget,
+    target_id: int,
+    reporter: User,
+    reason: str,
+    db: Session,
+    owner_id: int | None = None,
 ) -> str:
     """Record the report; "created" or "updated" (the reporter's open one got the new reason)."""
     column = TARGET_COLUMNS[target]
@@ -52,6 +58,8 @@ def file_report(
             status=REPORT_STATUS_PENDING,
             unix_timestamp=int(time.time()),
             **{column.key: target_id},
+            # Whose it is, for targets kept by their own id (stories).
+            **({"reported_user_id": owner_id} if owner_id is not None else {}),
         )
     )
     db.commit()

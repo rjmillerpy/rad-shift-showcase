@@ -5,6 +5,9 @@ from alembic import context
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, pool
 
+import app.amble.content.models  # noqa
+import app.generators.models  # noqa
+import app.widgets.models  # noqa
 from app.admin.models import AdminAction, CustomGraph, Report  # noqa
 from app.amble.avatar.models import AmbleAvatar  # noqa
 from app.auth.models import User, followers  # noqa
@@ -22,6 +25,7 @@ from app.posts.models import (  # noqa
     Slop,
 )
 from app.ratelimit.models import RateLimitWindow  # noqa
+from app.stories.models import Story, StoryView  # noqa
 from app.web_analytics.models import AnalyticsEvent, VisitorSalt  # noqa
 
 load_dotenv()

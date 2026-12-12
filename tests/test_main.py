@@ -13,6 +13,7 @@ _ALL_PREFIXES = [
     "/posts",
     "/follow",
     "/blog",
+    "/stories",
     "/avatar",
     "/amble/avatar",
     "/amble/content",

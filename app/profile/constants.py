@@ -141,3 +141,7 @@ DEFAULT_AGORA_SETTINGS: dict = {
 SECONDS_PER_DAY = 86_400
 # How far back streaks and badges look, so every query stays bounded.
 STREAK_WINDOW_DAYS = 400
+
+# Music links on a profile (app/profile/music.py).
+MAX_MUSIC_LINKS = 12
+MAX_MUSIC_LINK_CHARS = 500

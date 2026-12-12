@@ -37,6 +37,7 @@ from .plugins import edition
 from .posts.views import posts_router
 from .profile.views import profile_router
 from .ratelimit.deps import enforce_rate_limits
+from .stories.views import stories_router
 from .tracing import setup as tracing
 from .tracing.constants import OTLP_ENDPOINT_ENV_VAR, SERVICE_NAME_ENV_VAR
 from .trends.views import trends_router
@@ -64,6 +65,7 @@ _ROUTERS: list[tuple] = [
     (posts_router, "/posts"),
     (follow_router, "/follow"),
     (blog_router, "/blog"),
+    (stories_router, "/stories"),
     (avatar_router, "/avatar"),
     (amble_avatar_router, "/amble/avatar"),
     (amble_content_router, "/amble/content"),

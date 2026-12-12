@@ -17,6 +17,7 @@ class ReportTarget(StrEnum):
     PROFILE_PICTURE = "profile_picture"  # reported_user_id
     PROFILE_BANNER = "profile_banner"  # reported_user_id
     PROFILE_CANVAS = "profile_canvas"  # reported_user_id
+    STORY = "story"  # story_id (reported_user_id is its owner)
 
 
 class AdminAction(Base):
@@ -46,6 +47,9 @@ class Report(Base):
     blog_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("blog_posts.id"), index=True)
     reported_user_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("users.id"), index=True
+    )
+    story_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("stories.id", ondelete="SET NULL"), index=True
     )
     reason: Mapped[str] = mapped_column(String(500))
     # pending, reviewed, dismissed

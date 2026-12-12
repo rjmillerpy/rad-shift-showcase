@@ -50,6 +50,10 @@ class User(Base):
     # someone (app/posts/ratio.py), and the keys of the ones already shown.
     dunk_mode = Column(Boolean, default=False, nullable=False, server_default="false")
     dunks_seen = Column(JSON, nullable=True)
+    # Links to the person's music (app/profile/music.py), as rebuilt URLs, and
+    # the one track, album or playlist their profile plays.
+    music_links = Column(JSON, nullable=True)
+    profile_song = Column(String(500), nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     is_banned = Column(Boolean, default=False, nullable=False)
 

@@ -23,6 +23,7 @@ from .constants import (
     DEFAULT_CHRONICLE_SETTINGS,
     MAX_USERNAME_PATH_LEN,
 )
+from .music_views import music_router
 from .schema import (
     AgoraSettingsRequest,
     AgoraSettingsResponse,
@@ -318,3 +319,4 @@ def get_user_profile(
 # prefix (app/main.py). Each has two or more segments, so the single-segment
 # /{username} catch-all above never takes them.
 profile_router.include_router(canvas_router)
+profile_router.include_router(music_router)

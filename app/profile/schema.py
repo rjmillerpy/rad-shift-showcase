@@ -15,6 +15,8 @@ from app.posts.schema import PostResponse
 from .constants import (
     CANVAS_MAX_CSS_CHARS,
     CANVAS_MAX_HTML_CHARS,
+    MAX_MUSIC_LINK_CHARS,
+    MAX_MUSIC_LINKS,
     MAX_TOP_FRIENDS,
     MAX_USERNAME_PATH_LEN,
 )
@@ -172,6 +174,40 @@ class AgoraSettingsRequest(BaseModel):
 # DEFAULT_*_SETTINGS dicts on the same set of keys.
 
 
+class MusicLinkOut(FrozenModel):
+    """A music link as shown: the service, what it is, and its player if it has one."""
+
+    service: str
+    service_name: str
+    kind: Literal["profile", "artist", "track", "album", "playlist", "podcast"]
+    url: str
+    embed_url: str | None = None
+    embed_height: int = 0
+
+
+MusicLinkText = Annotated[str, StringConstraints(min_length=1, max_length=MAX_MUSIC_LINK_CHARS)]
+
+
+class MusicSettings(BaseModel):
+    """Your music links and profile song, as pasted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    links: list[MusicLinkText] = Field(default=[], max_length=MAX_MUSIC_LINKS)
+    song: MusicLinkText | None = None
+
+
+class MusicCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    url: MusicLinkText
+
+
+class MusicResponse(FrozenModel):
+    links: list[MusicLinkOut]
+    song: MusicLinkOut | None = None
+
+
 class ProfileResponse(FrozenModel):
     username: str
     bio: str | None
@@ -183,6 +219,11 @@ class ProfileResponse(FrozenModel):
     has_canvas: bool = False
     posting_streak: StreakOut = StreakOut()
     badges: list[BadgeOut] = []
+    music_links: list[MusicLinkOut] = []
+    profile_song: MusicLinkOut | None = None
+    # Stories up now (app/stories), and whether the viewer has seen them all.
+    story_count: int = 0
+    stories_seen: bool = False
     posts: list[PostResponse]
 
 
