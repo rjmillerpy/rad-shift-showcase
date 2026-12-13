@@ -264,7 +264,18 @@ def build_post_responses(
     repost_map: dict | None = None,
     saved_override: bool | None = None,
 ) -> list[PostResponse]:
-    """Batch-build PostResponse objects, avoiding N+1 queries (rule 21/64)."""
+    """Batch-build PostResponse objects, avoiding N+1 queries (rule 21/64).
+
+    Posts by anyone the viewer blocked, or who blocked the viewer, are left
+    out here, the one place every feed, search, reply list and post link
+    passes through (app/blocks).
+    """
+    if current_user is not None and posts:
+        from app.blocks.service import blocked_either_way
+
+        hidden = blocked_either_way(int(current_user.id), db)
+        if hidden:
+            posts = [p for p in posts if p.user_id not in hidden]
     if not posts:
         return []
 

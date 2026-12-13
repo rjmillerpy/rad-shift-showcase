@@ -15,8 +15,10 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.blocks.service import is_blocked
 from app.engagement.producer import emit
 from app.engagement.schema import PostEventType
+from app.notifications.service import notify
 
 from .models import PostModel
 from .topics import save_topics
@@ -44,6 +46,9 @@ def create_post(
     ai_label: str | None = None,
     widget_id: int | None = None,
 ) -> None:
+    parent = db.get(PostModel, parent_post_id) if parent_post_id is not None else None
+    if parent is not None and is_blocked(int(parent.user_id), int(user.id), db):
+        raise HTTPException(status_code=403, detail="You can't reply to this account")
     new_post = PostModel(
         text=text,
         post_metadata=post_metadata,
@@ -65,6 +70,8 @@ def create_post(
     db.add(new_post)
     db.flush()
     save_topics(new_post, db)
+    if parent is not None and is_reply and not is_draft:
+        notify(db, int(parent.user_id), user, "reply", int(parent.id))
     db.commit()
     if not is_draft:
         emit(PostEventType.CREATED, new_post.id, user.id)

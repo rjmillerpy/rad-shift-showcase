@@ -15,6 +15,7 @@ from app.common.schema import MessageResponse
 from app.common.utils import get_user
 from app.posts.schema import ReportRequest
 
+from .birthdate_views import birthdate_router
 from .canvas_views import canvas_router
 from .constants import (
     DEFAULT_AGORA_SETTINGS,
@@ -320,3 +321,4 @@ def get_user_profile(
 # /{username} catch-all above never takes them.
 profile_router.include_router(canvas_router)
 profile_router.include_router(music_router)
+profile_router.include_router(birthdate_router)

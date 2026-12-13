@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.constants import MAX_USERNAME_LEN
 from app.auth.models import User
+from app.blocks.service import is_blocked
 from app.common.auth_jwt import AuthJWT
 from app.common.db import get_db
 from app.common.deps import required_user
@@ -67,6 +68,8 @@ def follow(
         raise HTTPException(status_code=400, detail="You cannot follow yourself")
     if is_following(current.id, target.id, db):
         raise HTTPException(status_code=400, detail="Already following this user")
+    if is_blocked(int(current.id), int(target.id), db):
+        raise HTTPException(status_code=403, detail="You can't follow this account")
     follow_user(current, target, db)
     logger.info("User %s followed %s", current.id, target.id)
     return MessageResponse(message=f"You are now following {username}")

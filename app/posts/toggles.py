@@ -11,6 +11,7 @@ from app.admin.reports import file_report
 from app.auth.models import User
 from app.engagement.producer import emit
 from app.engagement.schema import PostEventType
+from app.notifications.service import notify
 from app.web_analytics.context import record_engagement_here
 
 from .models import PostLaugh, PostLike, PostModel, PostSave, PostShare, Repost, Slop
@@ -63,6 +64,7 @@ def toggle_like(post_id: int, user: User, db: Session) -> dict:
         action = "unliked"
     else:
         db.add(PostLike(post_id=post_id, user_id=user.id))
+        notify(db, int(post.user_id), user, "like", post_id)
         db.execute(
             PostModel.__table__.update()
             .where(PostModel.id == post_id)
@@ -119,6 +121,7 @@ def toggle_repost(post_id: int, user: User, db: Session) -> dict:
         action = "un-re-posted"
     else:
         db.add(Repost(user_id=user.id, original_post_id=post_id))
+        notify(db, int(post.user_id), user, "repost", post_id)
         db.execute(
             PostModel.__table__.update()
             .where(PostModel.id == post_id)

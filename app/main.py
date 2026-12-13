@@ -1,5 +1,6 @@
 """FastAPI app factory: lifespan, CORS, request logs, metrics, tracing, JWT error handling, router registration."""
 
+import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator
@@ -16,11 +17,13 @@ from .amble.content import bindings as amble_bindings
 from .amble.content.views import amble_content_router
 from .auth.views import auth_router
 from .avatar.views import avatar_router
+from .blocks.views import blocks_router
 from .blog.views import blog_router
 from .common.config import Config
 from .common.db import create_tables, engine
 from .common.route_templates import RouteTemplates
 from .community_notes.views import community_notes_router
+from .dm.views import dm_router
 from .engagement import producer as post_events
 from .flags import service as flags
 from .follow.views import follow_router
@@ -33,10 +36,14 @@ from .media import worker as media_results
 from .metrics.middleware import MetricsMiddleware
 from .metrics.service import METRICS_PATH, REQUEST_METRICS, metrics_enabled
 from .metrics.views import metrics_router
+from .notifications.views import notifications_router
 from .plugins import edition
 from .posts.views import posts_router
 from .profile.views import profile_router
 from .ratelimit.deps import enforce_rate_limits
+from .realtime.hub import hub
+from .realtime.listener import listener
+from .realtime.views import realtime_router
 from .stories.views import stories_router
 from .tracing import setup as tracing
 from .tracing.constants import OTLP_ENDPOINT_ENV_VAR, SERVICE_NAME_ENV_VAR
@@ -66,6 +73,10 @@ _ROUTERS: list[tuple] = [
     (follow_router, "/follow"),
     (blog_router, "/blog"),
     (stories_router, "/stories"),
+    (blocks_router, "/blocks"),
+    (realtime_router, "/realtime"),
+    (notifications_router, "/notifications"),
+    (dm_router, "/dm"),
     (avatar_router, "/avatar"),
     (amble_avatar_router, "/amble/avatar"),
     (amble_content_router, "/amble/content"),
@@ -88,9 +99,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         logger.info("Polling the media results queue")
     if post_events.start():
         logger.info("Publishing post events to Kafka")
+    hub.bind_loop(asyncio.get_running_loop())
+    if listener.start():
+        logger.info("Listening for live events")
     try:
         yield
     finally:
+        listener.stop()
         post_events.stop()
         media_results.stop()
         stop_scheduler()

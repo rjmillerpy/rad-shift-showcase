@@ -18,6 +18,10 @@ class ReportTarget(StrEnum):
     PROFILE_BANNER = "profile_banner"  # reported_user_id
     PROFILE_CANVAS = "profile_canvas"  # reported_user_id
     STORY = "story"  # story_id (reported_user_id is its owner)
+    # dm_message_id (reported_user_id is the sender). DMs are end-to-end
+    # encrypted: `evidence` holds the text the reporter revealed, which the
+    # server checked against the stored ciphertext (app/dm/franking.py).
+    MESSAGE = "message"
 
 
 class AdminAction(Base):
@@ -51,6 +55,10 @@ class Report(Base):
     story_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("stories.id", ondelete="SET NULL"), index=True
     )
+    dm_message_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("dm_messages.id", ondelete="SET NULL"), index=True
+    )
+    evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     reason: Mapped[str] = mapped_column(String(500))
     # pending, reviewed, dismissed
     status: Mapped[str] = mapped_column(String(20), default=REPORT_STATUS_PENDING)

@@ -11,10 +11,13 @@ import app.widgets.models  # noqa
 from app.admin.models import AdminAction, CustomGraph, Report  # noqa
 from app.amble.avatar.models import AmbleAvatar  # noqa
 from app.auth.models import User, followers  # noqa
+from app.blocks.models import Block  # noqa
 from app.blog.models import BlogPost, BlogView  # noqa
 from app.common.db import Base
 from app.community_notes.models import CommunityNote, NoteRating  # noqa
+from app.dm.models import DmConversation, DmDevice, DmKeyBackup, DmMessage  # noqa
 from app.engagement.models import PostTrending, ProcessedPostEvent  # noqa
+from app.notifications.models import Notification  # noqa
 from app.posts.models import (  # noqa
     PostLaugh,
     PostLike,

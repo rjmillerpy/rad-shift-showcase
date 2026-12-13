@@ -10,6 +10,7 @@ import time
 
 from sqlalchemy.orm import Session
 
+from app.auth.age import birthdate_problem
 from app.auth.constants import (
     ADMIN_SECRET_ENV_VAR,
     EMAIL_PATTERN,
@@ -73,6 +74,9 @@ def register_user(data: AuthData, db: Session) -> tuple[bool, str]:
     email = (data.email or "").strip()
 
     error = _validate_credentials(username, password, email)
+    birthdate = getattr(data, "birthdate", None)
+    if not error and birthdate is not None:
+        error = birthdate_problem(birthdate)
     if error:
         return False, error
 
@@ -88,6 +92,7 @@ def register_user(data: AuthData, db: Session) -> tuple[bool, str]:
         email_verified=False,
         verification_token=token,
         verification_token_expires=int(time.time()) + VERIFICATION_TOKEN_EXPIRY_SECONDS,
+        birthdate=birthdate,
     )
     # nosemgrep: python.django.security.audit.unvalidated-password.unvalidated-password - checked above (MIN_PASSWORD_LEN); not Django
     user.set_password(password)

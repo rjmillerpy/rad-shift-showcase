@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.auth.schema import AuthData, LoginResponse, PromoteAdminRequest
+from app.auth.schema import AuthData, LoginResponse, PromoteAdminRequest, SignupData
 from app.auth.service import (
     PromotionResult,
     authenticate_user,
@@ -27,7 +27,7 @@ _PROMOTION_ERRORS: dict[PromotionResult, tuple[int, str]] = {
 
 
 @auth_router.post("/signup")
-def signup(data: AuthData, db: Session = Depends(get_db)) -> MessageResponse:
+def signup(data: SignupData, db: Session = Depends(get_db)) -> MessageResponse:
     success, msg = register_user(data, db)
     if not success:
         raise HTTPException(status_code=400, detail=msg)

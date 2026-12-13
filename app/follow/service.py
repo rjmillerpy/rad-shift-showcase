@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.auth.models import User, followers
+from app.notifications.service import notify
 
 
 def is_following(follower_id: int, followed_id: int, db: Session) -> bool:
@@ -22,6 +23,7 @@ def is_following(follower_id: int, followed_id: int, db: Session) -> bool:
 def follow_user(current_user: User, user_to_follow: User, db: Session) -> None:
     """Add `user_to_follow` to `current_user.followed` and persist."""
     current_user.followed.append(user_to_follow)
+    notify(db, int(user_to_follow.id), current_user, "follow")
     db.commit()
 
 

@@ -1,5 +1,5 @@
 import bcrypt as _bcrypt
-from sqlalchemy import JSON, Boolean, Column, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Integer, String, Table, Text
 from sqlalchemy.orm import relationship
 
 from app.auth import constants as auth_constants
@@ -54,6 +54,10 @@ class User(Base):
     # the one track, album or playlist their profile plays.
     music_links = Column(JSON, nullable=True)
     profile_song = Column(String(500), nullable=True)
+    # Asked at signup; set once (app/auth/age.py). Shown only as a range.
+    birthdate = Column(Date, nullable=True)
+    # Notification kinds this person turned off (app/notifications).
+    notifications_off = Column(JSON, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
     is_banned = Column(Boolean, default=False, nullable=False)
 

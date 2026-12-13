@@ -5,6 +5,7 @@ import time
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
+from starlette.requests import HTTPConnection
 
 from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.db import get_db
@@ -42,9 +43,13 @@ def identity_for(request: Request, policy: Policy) -> str:
     return f"ip:{request.client.host if request.client else 'unknown'}"
 
 
-def enforce_rate_limits(request: Request, db: Session = Depends(get_db)) -> None:
-    """429 with Retry-After once a client is over its policy's limit."""
-    if not rate_limits_enabled():
+def enforce_rate_limits(request: HTTPConnection, db: Session = Depends(get_db)) -> None:
+    """429 with Retry-After once a client is over its policy's limit.
+
+    Live sockets (/realtime/ws) pass through: they're capped per user and per
+    message there, and a socket has no method to look a policy up by.
+    """
+    if not rate_limits_enabled() or not isinstance(request, Request):
         return
     # The full template ("/auth/login"): the matched route's own .path is
     # relative to its router's prefix ("/login").

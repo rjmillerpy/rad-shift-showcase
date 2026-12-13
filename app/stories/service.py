@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.admin.models import Report
 from app.auth.models import User
+from app.blocks.service import is_blocked
 from app.posts.constants import WIDGET_APPROVED
 from app.profile.service import store_public_image
 from app.widgets.models import Widget
@@ -114,7 +115,7 @@ def create_story(
 
 def live_stories(owner: User, viewer: User | None, db: Session, now: int) -> list[dict]:
     """The owner's stories that are up, oldest first (the order they play in)."""
-    if owner.is_banned:
+    if owner.is_banned or (viewer is not None and is_blocked(int(owner.id), int(viewer.id), db)):
         return []
     stories = (
         db.query(Story)
@@ -132,7 +133,7 @@ def live_stories(owner: User, viewer: User | None, db: Session, now: int) -> lis
 
 def story_summary(owner: User, viewer: User | None, db: Session, now: int) -> tuple[int, bool]:
     """(stories up, whether the viewer has seen every one) for the profile ring."""
-    if owner.is_banned:
+    if owner.is_banned or (viewer is not None and is_blocked(int(owner.id), int(viewer.id), db)):
         return 0, False
     ids = _ids(db.query(Story.id).filter(_is(Story.user_id == owner.id), _live(now)))
     if not ids or viewer is None:
@@ -156,7 +157,7 @@ def live_story(story_id: int, db: Session, now: int) -> Story:
 
 
 def mark_viewed(story: Story, viewer: User, db: Session, now: int) -> None:
-    if viewer.id == story.user_id:
+    if viewer.id == story.user_id or is_blocked(int(story.user_id), int(viewer.id), db):
         return
     already = (
         db.query(StoryView.id)

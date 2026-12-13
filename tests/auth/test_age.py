@@ -1,0 +1,67 @@
+"""Birthdates: 13+ to join, shown only as a range, set once."""
+
+from datetime import date
+
+import pytest
+
+from app.auth.age import NOT_A_BIRTHDATE, TOO_YOUNG, age_on, age_range, birthdate_problem, is_adult
+
+TODAY = date(2026, 12, 13)
+
+
+@pytest.mark.parametrize(
+    ("born", "age"),
+    [
+        (date(2008, 12, 13), 18),
+        (date(2008, 12, 14), 17),
+        (date(2004, 2, 29), 22),
+        (date(2013, 12, 13), 13),
+    ],
+)
+def test_age_counts_birthdays(born, age):
+    assert age_on(born, TODAY) == age
+
+
+def test_problems():
+    assert birthdate_problem(date(2014, 1, 1), TODAY) == TOO_YOUNG
+    assert birthdate_problem(date(2027, 1, 1), TODAY) == NOT_A_BIRTHDATE
+    assert birthdate_problem(date(1890, 1, 1), TODAY) == NOT_A_BIRTHDATE
+    assert birthdate_problem(date(2000, 1, 1), TODAY) is None
+
+
+def test_ranges_and_adulthood():
+    assert age_range(date(2010, 1, 1), TODAY) == "13–17"
+    assert age_range(date(1999, 6, 1), TODAY) == "25–30"
+    assert age_range(date(1950, 1, 1), TODAY) == "66+"
+    assert age_range(None) is None
+    assert is_adult(date(2008, 12, 13), TODAY) and not is_adult(date(2008, 12, 14), TODAY)
+
+
+def test_signup_refuses_under_13(client):
+    young = date.today().replace(year=date.today().year - 12)
+    resp = client.post(
+        "/auth/signup",
+        json={
+            "username": "kiddo",
+            "password": "password123!A",
+            "email": "k@x.com",
+            "birthdate": young.isoformat(),
+        },
+    )
+    assert resp.status_code == 400 and resp.json()["detail"] == TOO_YOUNG
+
+
+def test_birthdate_set_once_and_shown_as_a_range(client, create_user, auth_header):
+    create_user(username="ann")
+    h = auth_header("ann")
+    assert client.get("/profile/me/birthdate", headers=h).json() == {
+        "is_set": False,
+        "age_range": None,
+        "is_adult": False,
+    }
+    got = client.put("/profile/me/birthdate", json={"birthdate": "1999-06-01"}, headers=h).json()
+    assert got["is_set"] and got["is_adult"] and "1999" not in str(got)
+    assert (
+        client.put("/profile/me/birthdate", json={"birthdate": "1980-01-01"}, headers=h).status_code
+        == 409
+    )

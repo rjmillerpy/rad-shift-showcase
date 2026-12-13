@@ -14,6 +14,10 @@ _ALL_PREFIXES = [
     "/follow",
     "/blog",
     "/stories",
+    "/blocks",
+    "/realtime",
+    "/notifications",
+    "/dm",
     "/avatar",
     "/amble/avatar",
     "/amble/content",
@@ -25,12 +29,20 @@ _ALL_PREFIXES = [
     "/analytics",
 ]
 
+# Served over WebSocket only (no OpenAPI paths).
+_SOCKET_PREFIXES = {"/realtime"}
+
 
 class TestAppRoutes:
     @pytest.mark.parametrize("prefix", _ALL_PREFIXES, ids=_ALL_PREFIXES)
     def test_every_expected_prefix_registered(self, client, prefix):
         # The OpenAPI schema is the public list of registered paths; app.routes
         # holds framework-internal wrapper objects that vary between versions.
+        if prefix in _SOCKET_PREFIXES:
+            # WebSocket routes never appear in OpenAPI: connect to prove it's there.
+            with client.websocket_connect(f"{prefix}/ws") as socket:
+                socket.close()
+            return
         paths = client.app.openapi()["paths"]
         assert any(p.startswith(prefix) for p in paths), f"Missing route prefix: {prefix}"
 

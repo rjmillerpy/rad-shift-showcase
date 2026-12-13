@@ -45,6 +45,7 @@ dependencies = [
     "starlette==1.10.0",
     "structlog==26.1.0",
     "uvicorn==0.54.0",
+    "websockets==17.4",
 ]
 
 [dependency-groups]
