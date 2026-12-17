@@ -96,3 +96,9 @@ def test_rollback_before_any_sql_still_drops_the_event(client, ann, db_session):
         assert json.loads(socket.receive_text()) == {"type": "dm", "conversation_id": 2}
     finally:
         ws.__exit__(None, None, None)
+
+
+def test_the_listen_statement_names_the_channel_events_are_sent_on():
+    from app.realtime.bus import CHANNEL, LISTEN_STATEMENT
+
+    assert f"LISTEN {CHANNEL}" == LISTEN_STATEMENT

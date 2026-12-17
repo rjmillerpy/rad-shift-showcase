@@ -15,5 +15,8 @@ class Notification(Base):
     actor_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"))
     kind: Mapped[str] = mapped_column(String(20))
     post_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("posts.id", ondelete="CASCADE"))
+    group_chat_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("group_chats.id", ondelete="CASCADE")
+    )
     created_at: Mapped[int] = mapped_column(Integer)
     read_at: Mapped[int | None] = mapped_column(Integer)

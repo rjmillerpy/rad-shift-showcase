@@ -17,7 +17,7 @@ import psycopg2.extensions
 from app.common.constants import DB_CONNECT_TIMEOUT_SECONDS
 from app.common.db import engine
 
-from .bus import CHANNEL
+from .bus import LISTEN_STATEMENT
 from .hub import hub
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ class Listener:
         conn = psycopg2.connect(**args, connect_timeout=DB_CONNECT_TIMEOUT_SECONDS)
         conn.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
         with conn.cursor() as cur:
-            cur.execute(f"LISTEN {CHANNEL};")
+            cur.execute(LISTEN_STATEMENT)
         return conn
 
     def _run(self) -> None:

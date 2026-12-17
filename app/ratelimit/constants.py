@@ -32,6 +32,8 @@ SIGNUP = Policy("signup", limit=5, window_seconds=HOUR, per_user=False)
 RESEND_VERIFICATION = Policy("resend-verification", limit=3, window_seconds=HOUR, per_user=False)
 # A game may save often (radshift.storage).
 WIDGET_STORAGE = Policy("widget-storage", limit=300, window_seconds=MINUTE, per_user=True)
+# Its own counter: talking in a group chat shouldn't use up everything else.
+GROUP_MESSAGE = Policy("group-message", limit=60, window_seconds=MINUTE, per_user=True)
 WRITE = Policy("write", limit=60, window_seconds=MINUTE, per_user=True)
 # Writing a community note is slow work worth a few a day; X caps new writers lower still.
 COMMUNITY_NOTE = Policy("community-note", limit=20, window_seconds=24 * HOUR, per_user=True)
@@ -45,5 +47,6 @@ ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
     ("PUT", "/widgets/{widget_id}/storage/{key}"): WIDGET_STORAGE,
     ("DELETE", "/widgets/{widget_id}/storage/{key}"): WIDGET_STORAGE,
     ("POST", "/notes/posts/{post_id}"): COMMUNITY_NOTE,
+    ("POST", "/groups/{chat_id}/messages"): GROUP_MESSAGE,
 }
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})

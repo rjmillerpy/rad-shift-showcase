@@ -46,6 +46,8 @@ import app.community_notes.models  # noqa: E402,F401
 import app.dm.models  # noqa: E402,F401
 import app.engagement.models  # noqa: E402,F401
 import app.generators.models  # noqa: E402,F401
+import app.groups.models  # noqa: E402,F401
+import app.moderation.models  # noqa: E402,F401
 import app.notifications.models  # noqa: E402,F401
 import app.posts.models  # noqa: E402,F401
 import app.ratelimit.models  # noqa: E402,F401

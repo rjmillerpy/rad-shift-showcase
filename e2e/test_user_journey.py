@@ -40,6 +40,7 @@ def test_signup_verify_login_post_and_like(page: Page, new_user: dict) -> None:
     page.get_by_placeholder("Username").fill(new_user["username"])
     page.get_by_placeholder("Email").fill(new_user["email"])
     page.get_by_placeholder("Password").fill(new_user["password"])
+    page.get_by_label("Birthdate").fill("1990-05-17")
     page.get_by_role("button", name="Sign Up").click()
 
     expect(page).to_have_url(re.compile(r"/login$"))

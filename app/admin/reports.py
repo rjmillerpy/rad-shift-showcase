@@ -24,7 +24,13 @@ TARGET_COLUMNS: dict[ReportTarget, InstrumentedAttribute[int | None]] = {
     ReportTarget.PROFILE_CANVAS: Report.reported_user_id,
     ReportTarget.STORY: Report.story_id,
     ReportTarget.MESSAGE: Report.dm_message_id,
+    ReportTarget.CHAT_MESSAGE: Report.group_message_id,
+    ReportTarget.CHAT_MEMBER: Report.reported_user_id,
+    ReportTarget.CHAT: Report.group_chat_id,
+    ReportTarget.CHAT_BANS: Report.reported_user_id,
 }
+# Reports about a person in a chat: the same person in another chat is another matter.
+PER_CHAT_TARGETS = frozenset({ReportTarget.CHAT_MEMBER, ReportTarget.CHAT_BANS})
 
 
 def file_report(
@@ -35,19 +41,19 @@ def file_report(
     db: Session,
     owner_id: int | None = None,
     evidence: str | None = None,
+    group_chat_id: int | None = None,
 ) -> str:
     """Record the report; "created" or "updated" (the reporter's open one got the new reason)."""
     column = TARGET_COLUMNS[target]
-    existing = (
-        db.query(Report)
-        .filter(
-            Report.reporter_user_id == reporter.id,
-            Report.target_type == target.value,
-            column == target_id,
-            Report.status == REPORT_STATUS_PENDING,
-        )
-        .first()
+    query = db.query(Report).filter(
+        Report.reporter_user_id == reporter.id,
+        Report.target_type == target.value,
+        column == target_id,
+        Report.status == REPORT_STATUS_PENDING,
     )
+    if target in PER_CHAT_TARGETS:
+        query = query.filter(Report.group_chat_id == group_chat_id)
+    existing = query.first()
     if existing:
         existing.reason = reason
         db.commit()
@@ -59,10 +65,13 @@ def file_report(
             reason=reason,
             status=REPORT_STATUS_PENDING,
             unix_timestamp=int(time.time()),
-            **{column.key: target_id},
-            # Whose it is, for targets kept by their own id (stories).
-            **({"reported_user_id": owner_id} if owner_id is not None else {}),
             evidence=evidence,
+            **{
+                # Whose it is, for targets kept by their own id (stories).
+                "reported_user_id": owner_id,
+                "group_chat_id": group_chat_id,
+                column.key: target_id,
+            },
         )
     )
     db.commit()

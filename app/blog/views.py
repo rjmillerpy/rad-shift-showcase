@@ -40,7 +40,7 @@ from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.db import get_db
 from app.common.deps import verified_user
 from app.common.schema import StatusResponse
-from app.common.utils import get_user, require_active, require_verified
+from app.common.utils import get_user, is_suspended, require_active, require_verified
 from app.posts.schema import ReportRequest
 
 blog_router = APIRouter()
@@ -206,7 +206,7 @@ def _optional_jwt_user_id(Authorize: AuthJWT, db: Session) -> int | None:
     if not username:
         return None
     user = get_user(username, db)
-    return user.id if user and not user.is_banned else None
+    return user.id if user and not is_suspended(user) else None
 
 
 @blog_router.get("/{post_id}/stats")

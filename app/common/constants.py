@@ -25,5 +25,6 @@ S3_URL_TEMPLATE = "https://{bucket}.s3.amazonaws.com/{key}"
 DB_CONNECT_TIMEOUT_SECONDS = 10
 DB_POOL_RECYCLE_SECONDS = 300
 
-# What a banned user is told, at login and on any authenticated request.
+# What a banned or suspended user is told on any authenticated request. The
+# frontend recognises these words and shows them why, and how to appeal.
 ACCOUNT_SUSPENDED_DETAIL = "This account is suspended."

@@ -7,6 +7,8 @@ from sqlalchemy import create_engine, pool
 
 import app.amble.content.models  # noqa
 import app.generators.models  # noqa
+import app.groups.models  # noqa
+import app.moderation.models  # noqa
 import app.widgets.models  # noqa
 from app.admin.models import AdminAction, CustomGraph, Report  # noqa
 from app.amble.avatar.models import AmbleAvatar  # noqa

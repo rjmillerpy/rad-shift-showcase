@@ -1,7 +1,24 @@
 from enum import StrEnum
 
-from sqlalchemy import JSON, Boolean, Column, ForeignKey, Index, Integer, String, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    event,
+)
+from sqlalchemy.orm import (
+    Mapped,
+    ORMExecuteState,
+    Session,
+    mapped_column,
+    relationship,
+    with_loader_criteria,
+)
 
 from app.common.db import Base
 
@@ -58,6 +75,9 @@ class PostModel(Base):
     ai_label = Column(String(32), nullable=True)
     # When a moderator last dismissed its slop flags; earlier flags stop counting.
     slop_cleared_at = Column(Integer, nullable=True)
+    # A moderator took it down. Hidden from every query (below)
+    # rather than deleted, so a won appeal brings it back whole.
+    removed_at = Column(Integer, nullable=True)
     # A store widget shared in the post, played inside it. Only an approved
     # widget can be shared; the post stays if the widget is deleted.
     widget_id = Column(Integer, ForeignKey("widgets.id", ondelete="SET NULL"), nullable=True)
@@ -142,3 +162,25 @@ class PostTopic(Base):
         Integer, ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True
     )
     topic: Mapped[str] = mapped_column(String(MAX_TOPIC_LENGTH), primary_key=True, index=True)
+
+
+INCLUDE_REMOVED = "include_removed"
+
+
+@event.listens_for(Session, "do_orm_execute")
+def _hide_removed_posts(state: ORMExecuteState) -> None:
+    """Posts a moderator removed are invisible to every query, in one place.
+
+    The row stays, with its likes and replies, so winning an appeal brings
+    the post back as it was. Code that must see removed posts says so:
+    .execution_options(include_removed=True).
+    """
+    if (
+        state.is_select
+        and not state.is_column_load
+        and not state.is_relationship_load
+        and not state.execution_options.get(INCLUDE_REMOVED, False)
+    ):
+        state.statement = state.statement.options(
+            with_loader_criteria(PostModel, PostModel.removed_at.is_(None), include_aliases=True)
+        )

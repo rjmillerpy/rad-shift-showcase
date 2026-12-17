@@ -6,9 +6,11 @@ which writes to Postgres (published on :5433). Nothing is mocked.
 """
 
 import uuid
+from collections.abc import Callable, Iterator
 
 import httpx
 import pytest
+from playwright.sync_api import Browser, Page
 from playwright.sync_api import Error as PlaywrightError
 
 from e2e import js_coverage
@@ -95,3 +97,30 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     for file, hits in _JS_HITS.items():
         js_coverage.merge(totals, file, hits)
     path.write_text(js_coverage.to_lcov(totals))
+
+
+@pytest.fixture
+def person(
+    api: httpx.Client, browser: Browser, browser_context_args: dict
+) -> Iterator[Callable[[], tuple[str, str, Page]]]:
+    """Make people: each a new verified account, logged in to a browser of its own."""
+    contexts = []
+
+    def make() -> tuple[str, str, Page]:
+        name = f"e2e_{uuid.uuid4().hex[:10]}"
+        login = {"username": name, "password": f"pw-{uuid.uuid4().hex}"}
+        signup = {**login, "email": f"{name}@example.com", "birthdate": "1990-05-17"}
+        api.post("/auth/signup", json=signup).raise_for_status()
+        verify = {"token": verification_token_for(name)}
+        api.get("/auth/verify", params=verify).raise_for_status()
+        token = api.post("/auth/login", json=login).raise_for_status().json()["access_token"]
+        context = browser.new_context(**browser_context_args)
+        contexts.append(context)
+        page = context.new_page()
+        page.goto("/login")
+        page.evaluate("token => localStorage.setItem('token', token)", token)
+        return name, token, page
+
+    yield make
+    for context in contexts:
+        context.close()

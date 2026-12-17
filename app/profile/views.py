@@ -12,7 +12,7 @@ from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.db import get_db
 from app.common.deps import required_user, verified_user
 from app.common.schema import MessageResponse
-from app.common.utils import get_user
+from app.common.utils import get_user, is_suspended
 from app.posts.schema import ReportRequest
 
 from .birthdate_views import birthdate_router
@@ -309,8 +309,8 @@ def get_user_profile(
         subject = Authorize.get_jwt_subject()
         if subject:
             current_user = get_user(subject, db)
-            if current_user is not None and current_user.is_banned:
-                current_user = None  # banned: views like an anonymous visitor
+            if current_user is not None and is_suspended(current_user):
+                current_user = None  # banned or suspended: views like an anonymous visitor
     except AuthJWTException:
         current_user = None  # Public read; unauth OK by design.
     return ProfileResponse.model_validate(_get_user_profile(user, current_user=current_user, db=db))

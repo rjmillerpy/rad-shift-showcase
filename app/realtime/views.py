@@ -19,6 +19,7 @@ from app.auth.models import User
 from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.config import Config
 from app.common.db import SessionLocal
+from app.common.utils import is_suspended
 
 from .hub import hub
 
@@ -39,7 +40,7 @@ def _user_for(token: str) -> tuple[int, int] | None:
         return None
     with SessionLocal() as db:
         user = db.query(User).filter(User.username == claims.get("sub")).first()
-        if user is None or user.is_banned:
+        if user is None or is_suspended(user):
             return None
         return int(user.id), int(claims.get("exp", time.time()))
 

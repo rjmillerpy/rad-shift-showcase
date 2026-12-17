@@ -15,11 +15,15 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.blocks.service import blocked_either_way, is_blocked
+from app.groups.models import GroupChat
 from app.realtime.bus import publish
 
 from .models import Notification
 
-KINDS = ("like", "repost", "reply", "follow", "message_request")
+KINDS = ("like", "repost", "reply", "follow", "message_request", "chat_invite", "chat_mention")
+# What a moderator or a chat's admins did to you. Always delivered, whoever
+# has blocked whom: nobody is acted on without being told (app/moderation).
+NOTICES = ("moderation", "chat_action")
 GROUPED_KINDS = frozenset({"like", "repost"})
 PAGE_ROWS = 300
 MAX_GROUPS = 50
@@ -32,7 +36,12 @@ def kinds_off(user: User) -> set[str]:
 
 
 def notify(
-    db: Session, recipient_id: int, actor: User, kind: str, post_id: int | None = None
+    db: Session,
+    recipient_id: int,
+    actor: User,
+    kind: str,
+    post_id: int | None = None,
+    group_chat_id: int | None = None,
 ) -> None:
     """Add a notification (the caller commits). Silently skips the ones nobody should get."""
     if kind not in KINDS or recipient_id == actor.id:
@@ -45,7 +54,12 @@ def notify(
     repeat = (
         db.query(Notification.id)
         .filter_by(
-            user_id=recipient_id, actor_id=actor.id, kind=kind, post_id=post_id, read_at=None
+            user_id=recipient_id,
+            actor_id=actor.id,
+            kind=kind,
+            post_id=post_id,
+            group_chat_id=group_chat_id,
+            read_at=None,
         )
         .first()
     )
@@ -57,10 +71,28 @@ def notify(
             actor_id=actor.id,
             kind=kind,
             post_id=post_id,
+            group_chat_id=group_chat_id,
             created_at=int(time.time()),
         )
     )
     publish(db, [recipient_id], {"type": "notification", "kind": kind})
+
+
+def give_notice(db: Session, user_id: int, kind: str, group_chat_id: int | None = None) -> None:
+    """Tell someone they were acted on (the caller commits). The notice names
+    no moderator: it leads to a page with the rule and how to contest it."""
+    if kind not in NOTICES:
+        raise ValueError(f"not a notice: {kind}")
+    db.add(
+        Notification(
+            user_id=user_id,
+            actor_id=user_id,
+            kind=kind,
+            group_chat_id=group_chat_id,
+            created_at=int(time.time()),
+        )
+    )
+    publish(db, [user_id], {"type": "notification", "kind": kind})
 
 
 def unread_count(user: User, db: Session) -> int:
@@ -76,6 +108,8 @@ def unread_count(user: User, db: Session) -> int:
 def _group_key(row: Notification) -> tuple[Any, ...]:
     if row.kind in GROUPED_KINDS:
         return (row.kind, row.post_id)
+    if row.kind == "chat_mention":
+        return (row.kind, row.group_chat_id)
     return (row.kind, row.post_id, row.id)
 
 
@@ -83,8 +117,9 @@ def grouped(user: User, db: Session) -> list[dict[str, Any]]:
     """Newest first; likes and reposts on the same post folded together."""
     hidden = blocked_either_way(int(user.id), db)
     query: Any = (
-        db.query(Notification, User.username)
+        db.query(Notification, User.username, GroupChat.name)
         .join(User, User.id == Notification.actor_id)
+        .outerjoin(GroupChat, GroupChat.id == Notification.group_chat_id)
         .filter(Notification.user_id == user.id, User.is_banned.is_(False))
     )
     if hidden:
@@ -95,7 +130,7 @@ def grouped(user: User, db: Session) -> list[dict[str, Any]]:
         .all()
     )
     groups: dict[tuple[Any, ...], dict[str, Any]] = {}
-    for row, username in rows:
+    for row, username, chat_name in rows:
         key = _group_key(row)
         group = groups.get(key)
         if group is None:
@@ -104,6 +139,8 @@ def grouped(user: User, db: Session) -> list[dict[str, Any]]:
             group = groups[key] = {
                 "kind": row.kind,
                 "post_id": row.post_id,
+                "group_chat_id": row.group_chat_id,
+                "group_chat_name": chat_name,
                 "actors": [],
                 "actor_count": 0,
                 "latest_at": row.created_at,

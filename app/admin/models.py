@@ -22,6 +22,12 @@ class ReportTarget(StrEnum):
     # encrypted: `evidence` holds the text the reporter revealed, which the
     # server checked against the stored ciphertext (app/dm/franking.py).
     MESSAGE = "message"
+    # Group chats (app/groups). `evidence` keeps the messages around what was
+    # reported, as the reporter could read them, even if they're deleted later.
+    CHAT_MESSAGE = "chat_message"  # group_message_id (reported_user_id is the sender)
+    CHAT_MEMBER = "chat_member"  # reported_user_id, in group_chat_id
+    CHAT = "chat"  # group_chat_id
+    CHAT_BANS = "chat_bans"  # reported_user_id: an admin who hit the ban limit in group_chat_id
 
 
 class AdminAction(Base):
@@ -35,6 +41,10 @@ class AdminAction(Base):
     target_type = Column(String(50), nullable=False)  # user, post, blog, report
     target_id = Column(Integer, nullable=False)
     reason = Column(Text, nullable=True)
+    # Whose content or account it was, and the site rule cited: what that
+    # person is shown, and can appeal (app/moderation).
+    affected_user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
+    rule = Column(String(20), nullable=True)
     action_metadata = Column(JSON, nullable=True)
     unix_timestamp = Column(Integer, nullable=False)
 
@@ -45,7 +55,10 @@ class Report(Base):
     __tablename__ = "reports"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    reporter_user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), index=True)
+    # Null: raised by RadShift itself (a chat admin hitting the ban limit).
+    reporter_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id"), index=True
+    )
     target_type: Mapped[str] = mapped_column(String(20), default=ReportTarget.POST.value)
     post_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("posts.id"), index=True)
     blog_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("blog_posts.id"), index=True)
@@ -57,6 +70,12 @@ class Report(Base):
     )
     dm_message_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("dm_messages.id", ondelete="SET NULL"), index=True
+    )
+    group_chat_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("group_chats.id", ondelete="SET NULL"), index=True
+    )
+    group_message_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("group_messages.id", ondelete="SET NULL"), index=True
     )
     evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
     reason: Mapped[str] = mapped_column(String(500))

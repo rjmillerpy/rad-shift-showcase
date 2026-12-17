@@ -5,6 +5,7 @@ primitive used by the four settings endpoints (algo, bubble, chronicle, agora).
 
 import logging
 import re
+import secrets
 import time
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -157,8 +158,14 @@ def remove_banner(user: User, db: Session) -> None:
     db.commit()
 
 
-def store_public_image(user: User, file: UploadFile, key_prefix: str) -> tuple[bool, str]:
-    """Check, clean and upload an image anyone can see; (ok, url or error)."""
+def store_public_image(
+    user: User, file: UploadFile, key_prefix: str, *, unguessable: bool = False
+) -> tuple[bool, str]:
+    """Check, clean and upload an image anyone can see; (ok, url or error).
+
+    `unguessable`: for pictures only some people should find (group chats),
+    the address is random and says nothing about who sent it or when.
+    """
 
     extension = _extension_of(file.filename or "")
     if extension not in ALLOWED_PROFILE_PIC_EXTENSIONS:
@@ -175,7 +182,8 @@ def store_public_image(user: User, file: UploadFile, key_prefix: str) -> tuple[b
     safe_username = _S3_KEY_UNSAFE.sub("_", user.username)
     content_type = PROFILE_PIC_CONTENT_TYPES[extension]
     timestamp = int(datetime.now(UTC).timestamp())
-    s3_key = f"{key_prefix}/{safe_username}_{timestamp}.{extension}"
+    name = secrets.token_urlsafe(32) if unguessable else f"{safe_username}_{timestamp}"
+    s3_key = f"{key_prefix}/{name}.{extension}"
 
     try:
         url = upload_fileobj_to_s3(clean.data, s3_key, content_type=content_type)

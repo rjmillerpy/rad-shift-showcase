@@ -101,3 +101,17 @@ def upload_fileobj_to_s3(
         logger.error("Error uploading fileobj to S3 key=%s: %s", s3_key, exc)
         raise
     return S3_URL_TEMPLATE.format(bucket=BUCKET_NAME, key=s3_key)
+
+
+def delete_public_object(url: str) -> bool:
+    """Delete an object by the URL upload_fileobj_to_s3 gave for it. Best effort, logged."""
+    prefix = S3_URL_TEMPLATE.format(bucket=BUCKET_NAME, key="")
+    if not url.startswith(prefix):
+        return False
+    key = url.removeprefix(prefix)
+    try:
+        s3_client.delete_object(Bucket=BUCKET_NAME, Key=key, **_owner_args())
+    except (BotoCoreError, ClientError) as exc:
+        logger.error("Error deleting S3 key=%s: %s", key, exc)
+        return False
+    return True

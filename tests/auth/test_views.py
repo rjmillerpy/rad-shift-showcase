@@ -62,13 +62,19 @@ class TestLogin:
         assert resp.status_code == 401
         assert resp.json()["detail"] == "Invalid credentials"
 
-    def test_login_banned_user_is_403(self, client, create_user, db_session):
+    def test_a_banned_user_can_sign_in_to_appeal_and_do_nothing_else(
+        self, client, create_user, db_session
+    ):
         user = create_user(username="alice", password="securepass1")
         user.is_banned = True
         db_session.commit()
         resp = client.post("/auth/login", json={"username": "alice", "password": "securepass1"})
-        assert resp.status_code == 403
-        assert resp.json()["detail"] == "This account is suspended."
+        assert resp.status_code == 200
+        head = {"Authorization": f"Bearer {resp.json()['access_token']}"}
+        assert client.get("/moderation/mine", headers=head).json()["banned"] is True
+        refused = client.post("/posts/add", data={"text": "hi"}, headers=head)
+        assert refused.status_code == 403
+        assert refused.json()["detail"] == "This account is suspended."
 
     def test_login_nonexistent_user(self, client):
         resp = client.post("/auth/login", json={"username": "ghost", "password": "whatever1"})

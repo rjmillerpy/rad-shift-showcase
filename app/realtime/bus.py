@@ -24,6 +24,8 @@ from .hub import hub
 logger = logging.getLogger(__name__)
 
 CHANNEL = "radshift_events"
+# LISTEN takes no bind parameters, so the statement is spelled out whole.
+LISTEN_STATEMENT = "LISTEN radshift_events"
 MAX_PAYLOAD_BYTES = 7_900
 _PENDING = "realtime_pending"
 

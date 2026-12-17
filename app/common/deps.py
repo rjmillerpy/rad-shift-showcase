@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.db import get_db
-from app.common.utils import get_user, require_active, require_verified
+from app.common.utils import get_user, is_suspended, require_active, require_verified
 
 
 def optional_user(
@@ -37,7 +37,7 @@ def optional_user(
         return None
     user = get_user(username, db)
     # A banned user reads public pages as an anonymous visitor would.
-    return user if user is not None and not user.is_banned else None
+    return user if user is not None and not is_suspended(user) else None
 
 
 def required_user(

@@ -29,6 +29,8 @@ from .flags import service as flags
 from .follow.views import follow_router
 from .generators.scheduler import scheduler_enabled, start_scheduler, stop_scheduler
 from .generators.views import generator_router
+from .groups.janitor import janitor
+from .groups.views import groups_router
 from .health.views import health_router
 from .logs.constants import REQUEST_ID_HEADER
 from .logs.middleware import RequestLogMiddleware
@@ -36,6 +38,7 @@ from .media import worker as media_results
 from .metrics.middleware import MetricsMiddleware
 from .metrics.service import METRICS_PATH, REQUEST_METRICS, metrics_enabled
 from .metrics.views import metrics_router
+from .moderation.views import moderation_router
 from .notifications.views import notifications_router
 from .plugins import edition
 from .posts.views import posts_router
@@ -77,6 +80,8 @@ _ROUTERS: list[tuple] = [
     (realtime_router, "/realtime"),
     (notifications_router, "/notifications"),
     (dm_router, "/dm"),
+    (groups_router, "/groups"),
+    (moderation_router, "/moderation"),
     (avatar_router, "/avatar"),
     (amble_avatar_router, "/amble/avatar"),
     (amble_content_router, "/amble/content"),
@@ -102,9 +107,11 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     hub.bind_loop(asyncio.get_running_loop())
     if listener.start():
         logger.info("Listening for live events")
+    janitor.start()
     try:
         yield
     finally:
+        janitor.stop()
         listener.stop()
         post_events.stop()
         media_results.stop()

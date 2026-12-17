@@ -59,7 +59,11 @@ class User(Base):
     # Notification kinds this person turned off (app/notifications).
     notifications_off = Column(JSON, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
+    # Permanently banned: takes two moderators (app/moderation).
     is_banned = Column(Boolean, default=False, nullable=False)
+    # Suspended until then (one moderator, 7 days at most): they can read but
+    # not act, and what they've posted stays up.
+    suspended_until = Column(Integer, nullable=True)
 
     posts = relationship("PostModel", back_populates="user", cascade="all, delete-orphan")
     followed = relationship(

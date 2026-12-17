@@ -4,6 +4,8 @@ Only the pieces that genuinely span domains live here. Anything domain-specific
 belongs in its own package (rule 19).
 """
 
+import time
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Query, Session
 
@@ -18,13 +20,19 @@ def get_user(username: str | None, db: Session) -> User | None:
     return db.query(User).filter_by(username=username).first()
 
 
-def require_active(user: User) -> None:
-    """Raise 403 if an admin has banned the user.
+def is_suspended(user: User) -> bool:
+    """Banned for good, or suspended right now."""
+    return bool(user.is_banned or int(user.suspended_until or 0) > time.time())
 
-    Checked on every authenticated request, not only at login: a ban takes
-    effect at once, even for a token issued before it.
+
+def require_active(user: User) -> None:
+    """Raise 403 if the user is banned or suspended.
+
+    Checked on every authenticated request: a ban takes effect at once, even
+    for a token issued before it. Logging in still works, so they can read
+    why and appeal (app/moderation), which is all they can do.
     """
-    if user.is_banned:
+    if is_suspended(user):
         raise HTTPException(status_code=403, detail=ACCOUNT_SUSPENDED_DETAIL)
 
 

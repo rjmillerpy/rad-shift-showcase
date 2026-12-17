@@ -14,12 +14,16 @@ from app.common.schema import FrozenModel
 from .service import KINDS, grouped, kinds_off, mark_all_read, set_kinds_off, unread_count
 
 notifications_router = APIRouter()
-Kind = Literal["like", "repost", "reply", "follow", "message_request"]
+Kind = Literal[
+    "like", "repost", "reply", "follow", "message_request", "chat_invite", "chat_mention"
+]
 
 
 class NotificationGroup(FrozenModel):
     kind: str
     post_id: int | None
+    group_chat_id: int | None = None
+    group_chat_name: str | None = None
     actors: list[str]
     actor_count: int
     latest_at: int
