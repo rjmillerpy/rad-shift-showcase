@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.constants import MAX_USERNAME_LEN
 from app.auth.models import User
+from app.auth.sessions import require_token
 from app.blocks.service import is_blocked
 from app.common.auth_jwt import AuthJWT
 from app.common.db import get_db
@@ -34,7 +35,7 @@ def _resolve_follow_target(
 
     Raises 401 if unauthenticated, 403 if unverified, 404 if the target is gone.
     """
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     current = get_user(Authorize.get_jwt_subject(), db)
     if current is None:
         raise HTTPException(status_code=404, detail="User not found")

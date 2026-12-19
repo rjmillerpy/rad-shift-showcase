@@ -7,7 +7,12 @@ class TestSignup:
     def test_signup_success(self, client):
         resp = client.post(
             "/auth/signup",
-            json={"username": "alice", "password": "securepass1", "email": "alice@test.com"},
+            json={
+                "username": "alice",
+                "password": "securepass1",
+                "email": "alice@test.com",
+                "birthdate": "1990-05-17",
+            },
         )
         assert resp.status_code == 200
         assert "User created successfully" in resp.json()["message"]
@@ -16,7 +21,12 @@ class TestSignup:
         create_user(username="alice", password="securepass1")
         resp = client.post(
             "/auth/signup",
-            json={"username": "alice", "password": "securepass1", "email": "alice2@test.com"},
+            json={
+                "username": "alice",
+                "password": "securepass1",
+                "email": "alice2@test.com",
+                "birthdate": "1990-05-17",
+            },
         )
         assert resp.status_code == 400
         assert "already exists" in resp.json()["detail"]
@@ -42,7 +52,13 @@ class TestSignup:
         self, client, username, password, email, expected_status, expected_fragment
     ):
         resp = client.post(
-            "/auth/signup", json={"username": username, "password": password, "email": email}
+            "/auth/signup",
+            json={
+                "username": username,
+                "password": password,
+                "email": email,
+                "birthdate": "1990-05-17",
+            },
         )
         assert resp.status_code == expected_status
         if expected_fragment:

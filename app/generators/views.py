@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.auth.sessions import require_token
 from app.common.auth_jwt import AuthJWT
 from app.common.db import get_db
 from app.common.deps import require_admin
@@ -56,7 +57,7 @@ generator_router = APIRouter()
 
 def _get_admin_user(authorize: AuthJWT, db: Session) -> User:
     """Authenticate and verify admin access."""
-    authorize.jwt_required()
+    require_token(authorize, db)
     user = get_user(authorize.get_jwt_subject(), db)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

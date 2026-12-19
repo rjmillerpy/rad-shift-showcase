@@ -9,6 +9,8 @@ from pathlib import Path
 import psycopg2
 
 API_URL = os.getenv("E2E_API_URL", "http://localhost:5000")
+# The stack's mailbox: every email the app sends.
+MAIL_URL = os.getenv("E2E_MAIL_URL", "http://localhost:8025")
 DB_DSN = os.getenv(
     "E2E_DB_DSN",
     "postgresql://radshift:radshift-local@localhost:5433/radshift",

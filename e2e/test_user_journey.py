@@ -44,7 +44,8 @@ def test_signup_verify_login_post_and_like(page: Page, new_user: dict) -> None:
     page.get_by_role("button", name="Sign Up").click()
 
     expect(page).to_have_url(re.compile(r"/login$"))
-    assert any("Signup successful" in m for m in dialogs), dialogs
+    expect(page.get_by_text("Signup successful")).to_be_visible()
+    assert not dialogs, dialogs
 
     # ── Click the verification link ───────────────────────────────────────
     token = verification_token_for(new_user["username"])

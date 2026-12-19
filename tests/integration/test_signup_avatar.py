@@ -14,6 +14,7 @@ class TestSignupGeneratesAvatar:
                 "username": "avatar_test",
                 "password": "password123",
                 "email": "avatar_test@test.com",
+                "birthdate": "1990-05-17",
             },
         )
         assert resp.status_code == 200

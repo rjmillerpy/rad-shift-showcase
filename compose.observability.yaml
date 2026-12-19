@@ -58,19 +58,6 @@ services:
       timeout: 5s
       retries: 3
 
-  # Catches every email Alertmanager sends; nothing leaves the machine.
-  mailpit:
-    image: axllent/mailpit:v1.33.1
-    ports:
-      - "127.0.0.1:8025:8025"
-    healthcheck:
-      test: ["CMD", "/mailpit", "readyz"]
-      start_period: 10s
-      start_interval: 1s
-      interval: 10s
-      timeout: 5s
-      retries: 3
-
   loki:
     image: grafana/loki:3.7.9
     command: ["-config.file=/etc/loki/loki.yml"]

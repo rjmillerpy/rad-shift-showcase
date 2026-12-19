@@ -9,6 +9,7 @@ from starlette.requests import Request
 from app.admin.models import ReportTarget
 from app.admin.reports import file_report
 from app.auth.models import User
+from app.auth.sessions import read_token, require_token
 from app.blog.constants import (
     DEFAULT_LIST_LIMIT,
     IP_HASH_LEN,
@@ -48,7 +49,7 @@ blog_router = APIRouter()
 
 def _require_user(Authorize: AuthJWT, db: Session) -> User:
     """Resolve the current user from the JWT. Raises 401/404, or 403 if banned."""
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     user = get_user(Authorize.get_jwt_subject(), db)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -199,7 +200,7 @@ def _optional_jwt_user_id(Authorize: AuthJWT, db: Session) -> int | None:
     caught — real errors from the DB layer still propagate.
     """
     try:
-        Authorize.jwt_optional()
+        read_token(Authorize, db)
         username = Authorize.get_jwt_subject()
     except AuthJWTException:
         return None

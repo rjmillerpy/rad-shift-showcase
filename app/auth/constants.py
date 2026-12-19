@@ -19,6 +19,21 @@ VERIFICATION_TOKEN_BYTES = 32
 # Verification tokens are valid for 24 hours.
 VERIFICATION_TOKEN_EXPIRY_SECONDS = 24 * 60 * 60
 
+# Staying signed in (app/auth/sessions.py). The cookie holds a random secret;
+# access tokens stay short (15 minutes) and are renewed with it.
+SESSION_COOKIE = "rs_session"
+SESSION_COOKIE_PATH = "/auth"
+SESSION_TOKEN_BYTES = 32
+SESSION_IDLE_SECONDS = 30 * 24 * 60 * 60  # unused for this long: signed out
+SESSION_MAX_SECONDS = 180 * 24 * 60 * 60  # sign in again after this, however active
+MAX_DEVICE_LABEL_LEN = 60
+
+# Links sent by email to reset a password or confirm a new address.
+PASSWORD_RESET_EXPIRY_SECONDS = 60 * 60
+EMAIL_CHANGE_EXPIRY_SECONDS = 24 * 60 * 60
+# More than this many unused links of a kind in an hour sends no more email.
+MAX_ACCOUNT_LINKS_PER_HOUR = 3
+
 
 USERNAME_PATTERN = r"^[a-zA-Z0-9_.-]+$"
 EMAIL_PATTERN = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"

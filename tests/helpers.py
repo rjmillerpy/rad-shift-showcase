@@ -17,13 +17,19 @@ def signup(client, username: str = "apiuser", password: str = "password123"):
     """Sign up a user via POST /auth/signup, return the Response."""
     return client.post(
         "/auth/signup",
-        json={"username": username, "password": password, "email": f"{username}@test.com"},
+        json={
+            "username": username,
+            "password": password,
+            "email": f"{username}@test.com",
+            "birthdate": "1990-05-17",
+        },
     )
 
 
 def login(client, username: str = "apiuser", password: str = "password123") -> dict:
     """Log in and return an Authorization header dict suitable for subsequent requests."""
     res = client.post("/auth/login", json={"username": username, "password": password})
+    client.cookies.clear()  # one client plays several people: don't share a sign-in
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
 
 

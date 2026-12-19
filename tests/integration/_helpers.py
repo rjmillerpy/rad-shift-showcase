@@ -6,12 +6,18 @@ import json
 def _signup(client, username="alice", password="password123"):
     return client.post(
         "/auth/signup",
-        json={"username": username, "password": password, "email": f"{username}@test.com"},
+        json={
+            "username": username,
+            "password": password,
+            "email": f"{username}@test.com",
+            "birthdate": "1990-05-17",
+        },
     )
 
 
 def _login(client, username="alice", password="password123"):
     res = client.post("/auth/login", json={"username": username, "password": password})
+    client.cookies.clear()  # one client plays several people: don't share a sign-in
     token = res.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 

@@ -92,10 +92,21 @@ domain (item 14 in the roadmap: ~$15/year for the domain, $0.50/month for the
 hosted zone). DuckDNS is the free option if the local stack ever needs a
 public name; Caddy then gets a real Let's Encrypt certificate.
 
+## Email
+
+Until a real email service is set up, every email the app sends (verification,
+password reset, change of address) lands in a local mailbox, Mailpit, at
+http://localhost:8025. Nothing leaves the machine, whatever address was typed.
+It is published on 127.0.0.1 only, because whoever reads it can reset any
+password, and it is kept in memory, so a restart empties it.
+
+To send real email, set `RESEND_API_KEY` and `FROM_EMAIL` (an address on a
+domain verified with Resend) in `.env`; the key takes over from the mailbox.
+
 ## Metrics, logs and alerts
 
-Six more containers: Prometheus (metrics and alert rules), Alertmanager
-(sends the alerts), Mailpit (catches the emails), Loki (stores logs), Alloy
+Five more containers: Prometheus (metrics and alert rules), Alertmanager
+(sends the alerts, to the mailbox above), Loki (stores logs), Alloy
 (ships container logs to Loki) and Grafana (dashboard). All free, all on
 127.0.0.1.
 
@@ -104,7 +115,7 @@ docker compose -f compose.yaml -f compose.observability.yaml up --build -d
 # http://localhost:3001   Grafana: the rad-shift dashboard opens by default
 # http://localhost:9090   Prometheus: Status > Targets, Alerts, ad-hoc queries
 # http://localhost:9093   Alertmanager: what is firing, silences
-# http://localhost:8025   Mailpit: the alert emails
+# http://localhost:8025   Mailpit: the alert emails, next to the app's
 ```
 
 Add `-f compose.tls.yaml` to have both. Grafana's admin login is

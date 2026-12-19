@@ -28,6 +28,10 @@ class Policy:
 
 LOGIN = Policy("login", limit=10, window_seconds=MINUTE, per_user=False)
 PROMOTE_ADMIN = Policy("promote-admin", limit=5, window_seconds=HOUR, per_user=False)
+# A page load can renew a token, and a household shares one address.
+REFRESH = Policy("refresh", limit=120, window_seconds=MINUTE, per_user=False)
+# Guessing a password or link, or filling someone's inbox, has to be slow.
+ACCOUNT_CHANGE = Policy("account-change", limit=10, window_seconds=HOUR, per_user=False)
 SIGNUP = Policy("signup", limit=5, window_seconds=HOUR, per_user=False)
 RESEND_VERIFICATION = Policy("resend-verification", limit=3, window_seconds=HOUR, per_user=False)
 # A game may save often (radshift.storage).
@@ -43,6 +47,12 @@ ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
     ("POST", "/auth/login"): LOGIN,
     ("POST", "/auth/promote-admin"): PROMOTE_ADMIN,
     ("POST", "/auth/signup"): SIGNUP,
+    ("POST", "/auth/refresh"): REFRESH,
+    ("POST", "/auth/forgot-password"): ACCOUNT_CHANGE,
+    ("POST", "/auth/reset-password"): ACCOUNT_CHANGE,
+    ("PUT", "/auth/password"): ACCOUNT_CHANGE,
+    ("POST", "/auth/email"): ACCOUNT_CHANGE,
+    ("POST", "/auth/email/confirm"): ACCOUNT_CHANGE,
     ("POST", "/auth/resend-verification"): RESEND_VERIFICATION,
     ("PUT", "/widgets/{widget_id}/storage/{key}"): WIDGET_STORAGE,
     ("DELETE", "/widgets/{widget_id}/storage/{key}"): WIDGET_STORAGE,

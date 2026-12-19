@@ -17,7 +17,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import User
-from app.common.auth_jwt import AuthJWT, AuthJWTException
+from app.auth.sessions import live_claims
 from app.common.config import Config
 from app.common.db import SessionLocal
 from app.common.utils import is_suspended
@@ -35,11 +35,10 @@ CLOSE_EXPIRED = 4001  # the token ran out: reconnect with a fresh one
 
 def _user_for(token: str) -> tuple[int, int] | None:
     """(user id, token expiry) for a good token of an active account."""
-    try:
-        claims = AuthJWT().get_raw_jwt(token)
-    except AuthJWTException:
-        return None
     with SessionLocal() as db:
+        claims = live_claims(token, db)
+        if claims is None:
+            return None
         user = db.query(User).filter(User.username == claims.get("sub")).first()
         if user is None or is_suspended(user):
             return None

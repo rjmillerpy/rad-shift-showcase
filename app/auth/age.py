@@ -14,6 +14,7 @@ OLDEST_AGE = 120
 AGE_RANGES = ((13, 17), (18, 24), (25, 30), (31, 40), (41, 50), (51, 65), (66, OLDEST_AGE))
 
 TOO_YOUNG = f"You must be {MIN_SIGNUP_AGE} or older to use RadShift"
+BIRTHDATE_REQUIRED = "Enter your birthdate: RadShift is for people 13 and over"
 NOT_A_BIRTHDATE = "That isn't a real birthdate"
 
 

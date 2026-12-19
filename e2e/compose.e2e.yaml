@@ -14,7 +14,7 @@ services:
     environment:
       S3_BUCKET_NAME: ""      # signup's avatar upload fails fast (it's best-effort by design)
       ANTHROPIC_API_KEY: ""   # no paid LLM calls; chronicle uses its rule-based fallback
-      RESEND_API_KEY: ""      # verification emails are logged, never sent
+      RESEND_API_KEY: ""      # emails go to the stack's Mailpit, never to a person
       SENTRY_DSN: ""          # the tests' deliberate failures never reach Sentry
       # Every test signs up a new user from this one address, past the signup
       # limit (5 an hour per IP). The limits are tested in tests/ratelimit/.

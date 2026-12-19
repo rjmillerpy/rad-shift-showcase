@@ -10,7 +10,7 @@ import time
 
 from sqlalchemy.orm import Session
 
-from app.auth.age import birthdate_problem
+from app.auth.age import BIRTHDATE_REQUIRED, birthdate_problem
 from app.auth.constants import (
     ADMIN_SECRET_ENV_VAR,
     EMAIL_PATTERN,
@@ -23,7 +23,7 @@ from app.auth.constants import (
     VERIFICATION_TOKEN_EXPIRY_SECONDS,
 )
 from app.auth.models import User
-from app.auth.schema import AuthData
+from app.auth.schema import AuthData, SignupData
 from app.avatar.generator import generate_avatar_url
 from app.common.email import send_verification_email
 from app.common.utils import get_user
@@ -39,12 +39,8 @@ def _generate_verification_token() -> str:
     return secrets.token_urlsafe(VERIFICATION_TOKEN_BYTES)
 
 
-def _validate_credentials(username: str, password: str, email: str) -> str | None:
-    """Return an error message if any credential is invalid, or None if all pass."""
-    if not username or not (MIN_USERNAME_LEN <= len(username) <= MAX_USERNAME_LEN):
-        return f"Username must be between {MIN_USERNAME_LEN} and {MAX_USERNAME_LEN} characters"
-    if not _USERNAME_RE.match(username):
-        return "Username may only contain letters, numbers, underscores, hyphens, and dots"
+def password_problem(password: str) -> str | None:
+    """Why this can't be a password, or None."""
     if not password or len(password) < MIN_PASSWORD_LEN:
         return f"Password must be at least {MIN_PASSWORD_LEN} characters"
     if len(password.encode("utf-8")) > MAX_PASSWORD_BYTES:
@@ -52,7 +48,22 @@ def _validate_credentials(username: str, password: str, email: str) -> str | Non
             f"Password must be at most {MAX_PASSWORD_BYTES} bytes "
             "(accented characters and emoji count as more than one)"
         )
-    if not email or not _EMAIL_RE.match(email):
+    return None
+
+
+def is_email(email: str) -> bool:
+    return bool(_EMAIL_RE.match(email))
+
+
+def _validate_credentials(username: str, password: str, email: str) -> str | None:
+    """Return an error message if any credential is invalid, or None if all pass."""
+    if not username or not (MIN_USERNAME_LEN <= len(username) <= MAX_USERNAME_LEN):
+        return f"Username must be between {MIN_USERNAME_LEN} and {MAX_USERNAME_LEN} characters"
+    if not _USERNAME_RE.match(username):
+        return "Username may only contain letters, numbers, underscores, hyphens, and dots"
+    if problem := password_problem(password):
+        return problem
+    if not email or not is_email(email):
         return "A valid email address is required"
     return None
 
@@ -68,15 +79,15 @@ def _attach_avatar(user: User, db: Session) -> None:
         logger.warning("Avatar generation failed for %s: %s", user.username, exc)
 
 
-def register_user(data: AuthData, db: Session) -> tuple[bool, str]:
+def register_user(data: SignupData, db: Session) -> tuple[bool, str]:
     username = data.username
     password = data.password
     email = (data.email or "").strip()
 
     error = _validate_credentials(username, password, email)
-    birthdate = getattr(data, "birthdate", None)
-    if not error and birthdate is not None:
-        error = birthdate_problem(birthdate)
+    if not error:
+        # Asked here too, not only by the form: the site is for people 13 and up.
+        error = birthdate_problem(data.birthdate) if data.birthdate else BIRTHDATE_REQUIRED
     if error:
         return False, error
 
@@ -92,7 +103,7 @@ def register_user(data: AuthData, db: Session) -> tuple[bool, str]:
         email_verified=False,
         verification_token=token,
         verification_token_expires=int(time.time()) + VERIFICATION_TOKEN_EXPIRY_SECONDS,
-        birthdate=birthdate,
+        birthdate=data.birthdate,
     )
     # nosemgrep: python.django.security.audit.unvalidated-password.unvalidated-password - checked above (MIN_PASSWORD_LEN); not Django
     user.set_password(password)
@@ -113,6 +124,15 @@ def register_user(data: AuthData, db: Session) -> tuple[bool, str]:
     return True, "Success"
 
 
+def mark_verified(user: User, new_email: str | None = None) -> None:
+    """The account's address, or the new one given, is proven to be theirs."""
+    if new_email:
+        user.email = new_email
+    user.email_verified = True
+    user.verification_token = None
+    user.verification_token_expires = None
+
+
 def verify_email(token: str, db: Session) -> tuple[bool, str]:
     user = db.query(User).filter_by(verification_token=token).first()
     if not user:
@@ -124,9 +144,7 @@ def verify_email(token: str, db: Session) -> tuple[bool, str]:
     if user.verification_token_expires and user.verification_token_expires < int(time.time()):
         return False, "Verification token has expired. Please request a new one."
 
-    user.email_verified = True
-    user.verification_token = None
-    user.verification_token_expires = None
+    mark_verified(user)
     db.commit()
     return True, "Email verified successfully"
 

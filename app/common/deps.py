@@ -14,6 +14,7 @@ from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.auth.sessions import read_token, require_token
 from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.db import get_db
 from app.common.utils import get_user, is_suspended, require_active, require_verified
@@ -29,7 +30,7 @@ def optional_user(
     intentional and documented — the endpoint is meant to work anonymously.
     """
     try:
-        Authorize.jwt_optional()
+        read_token(Authorize, db)
         username = Authorize.get_jwt_subject()
     except AuthJWTException:
         return None
@@ -45,7 +46,7 @@ def required_user(
     db: Session = Depends(get_db),
 ) -> User:
     """Resolve the current user or raise 401/404."""
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     user = get_user(Authorize.get_jwt_subject(), db)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

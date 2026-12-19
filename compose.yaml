@@ -53,6 +53,7 @@ services:
       WIDGET_SERVER_EXECUTION_ENABLED: "false"
       FLAGD_HOST: flagd     # feature flags, evaluated in-process from flagd's sync stream
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092  # post events (item 29b)
+      SMTP_HOST: mailpit    # used while RESEND_API_KEY is empty
     volumes:
       # Reuse your local AWS credentials for S3 uploads (read-only).
       - ${HOME}/.aws:/home/app/.aws:ro
@@ -68,6 +69,9 @@ services:
       # Started, never waited for: the API queues events until Kafka is up
       # (30 s each, then counted as failed) and works the same without it.
       kafka:
+        condition: service_started
+      # Started, never waited for: an email that can't be sent is logged.
+      mailpit:
         condition: service_started
     # /health pings the database (SELECT 1), so "healthy" means the API can do
     # real work. urlopen raises on a 503, which makes the check fail. python
@@ -103,6 +107,23 @@ services:
       test: ["CMD", "/nodejs/bin/node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       start_period: 30s
       start_interval: 2s
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # The placeholder email service: every email the app sends (and, with
+  # compose.observability.yaml, every alert) lands in this mailbox, and nothing
+  # leaves the machine. Read it at http://localhost:8025. Only on localhost:
+  # whoever can read it can reset any password. Setting RESEND_API_KEY in .env
+  # sends real email instead. Kept in memory, so a restart empties it.
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    ports:
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      start_period: 10s
+      start_interval: 1s
       interval: 10s
       timeout: 5s
       retries: 3

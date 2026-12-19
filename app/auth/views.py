@@ -1,8 +1,9 @@
 """Auth API endpoints — signup, login, verify, resend, promote-admin."""
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from app.auth.account_views import account_router, set_session_cookie
 from app.auth.schema import AuthData, LoginResponse, PromoteAdminRequest, SignupData
 from app.auth.service import (
     PromotionResult,
@@ -12,11 +13,13 @@ from app.auth.service import (
     resend_verification,
     verify_email,
 )
+from app.auth.sessions import end_session_of, require_token, start_session
 from app.common.auth_jwt import AuthJWT
 from app.common.db import get_db
 from app.common.schema import MessageResponse
 
 auth_router = APIRouter()
+auth_router.include_router(account_router)
 
 _PROMOTION_ERRORS: dict[PromotionResult, tuple[int, str]] = {
     PromotionResult.NOT_CONFIGURED: (503, "Admin promotion not configured"),
@@ -38,13 +41,19 @@ def signup(data: SignupData, db: Session = Depends(get_db)) -> MessageResponse:
 @auth_router.post("/login")
 def login(
     data: AuthData,
+    request: Request,
+    response: Response,
     Authorize: AuthJWT = Depends(),
+    rs_session: str | None = Cookie(default=None),
     db: Session = Depends(get_db),
 ) -> LoginResponse:
     user = authenticate_user(data, db)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
-    token = Authorize.create_access_token(subject=user.username)
+    end_session_of(rs_session, db)  # this browser's last sign-in, replaced by the new one
+    session, secret = start_session(user, request.headers.get("user-agent"), db)
+    set_session_cookie(response, secret)
+    token = Authorize.create_access_token(subject=user.username, session_id=session.id)
     return LoginResponse(access_token=token, email_verified=user.email_verified)
 
 
@@ -58,7 +67,7 @@ def verify(token: str = Query(..., min_length=1), db: Session = Depends(get_db))
 
 @auth_router.post("/resend-verification")
 def resend(Authorize: AuthJWT = Depends(), db: Session = Depends(get_db)) -> MessageResponse:
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     username = Authorize.get_jwt_subject()
     success, msg = resend_verification(username, db)
     if not success:
@@ -67,8 +76,8 @@ def resend(Authorize: AuthJWT = Depends(), db: Session = Depends(get_db)) -> Mes
 
 
 @auth_router.get("/protected")
-def protected(Authorize: AuthJWT = Depends()) -> MessageResponse:
-    Authorize.jwt_required()
+def protected(Authorize: AuthJWT = Depends(), db: Session = Depends(get_db)) -> MessageResponse:
+    require_token(Authorize, db)
     current_user = Authorize.get_jwt_subject()
     return MessageResponse(message=f"Hello {current_user}, you are authorized!")
 
@@ -80,7 +89,7 @@ def promote_admin(
     db: Session = Depends(get_db),
 ) -> MessageResponse:
     """Promote the current user to admin. Requires ADMIN_SECRET in request body."""
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     username = Authorize.get_jwt_subject()
     result = promote_to_admin(username, body.secret, db)
     if result is not PromotionResult.PROMOTED:

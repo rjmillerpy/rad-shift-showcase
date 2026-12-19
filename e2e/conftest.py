@@ -28,6 +28,7 @@ def new_user() -> dict:
         "username": f"e2e_{suffix}",
         "email": f"e2e_{suffix}@example.com",
         "password": f"pw-{uuid.uuid4().hex}",
+        "birthdate": "1990-05-17",
     }
 
 
@@ -52,6 +53,7 @@ def verified_user(api: httpx.Client, new_user: dict) -> dict:
         json={"username": new_user["username"], "password": new_user["password"]},
     )
     login.raise_for_status()
+    api.cookies.clear()  # the next login through `api` must not replace this one
     return {**new_user, "access_token": login.json()["access_token"]}
 
 
@@ -114,6 +116,7 @@ def person(
         verify = {"token": verification_token_for(name)}
         api.get("/auth/verify", params=verify).raise_for_status()
         token = api.post("/auth/login", json=login).raise_for_status().json()["access_token"]
+        api.cookies.clear()  # the next person's login must not replace this one's
         context = browser.new_context(**browser_context_args)
         contexts.append(context)
         page = context.new_page()

@@ -14,12 +14,14 @@ def _signup(client, username="smoke_user"):
             "username": username,
             "password": "password123",
             "email": f"{username}@test.com",
+            "birthdate": "1990-05-17",
         },
     )
 
 
 def _login(client, username="smoke_user"):
     res = client.post("/auth/login", json={"username": username, "password": "password123"})
+    client.cookies.clear()  # one client plays several people: don't share a sign-in
     return {"Authorization": f"Bearer {res.json()['access_token']}"}
 
 

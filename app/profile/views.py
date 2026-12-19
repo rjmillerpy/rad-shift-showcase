@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.admin.models import ReportTarget
 from app.admin.reports import file_report
 from app.auth.models import User
+from app.auth.sessions import read_token
 from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.db import get_db
 from app.common.deps import required_user, verified_user
@@ -344,7 +345,7 @@ def get_user_profile(
 
     current_user = None
     try:
-        Authorize.jwt_optional()
+        read_token(Authorize, db)
         subject = Authorize.get_jwt_subject()
         if subject:
             current_user = get_user(subject, db)

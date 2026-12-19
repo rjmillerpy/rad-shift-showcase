@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.auth.sessions import require_token
 from app.common.auth_jwt import AuthJWT
 from app.common.db import get_db
 from app.common.schema import StatusResponse
@@ -22,7 +23,7 @@ moderation_router = APIRouter()
 def signed_in_user(Authorize: AuthJWT = Depends(), db: Session = Depends(get_db)) -> User:
     """Whoever is signed in, banned and suspended people included: this is where
     they find out why, and appeal."""
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     user = get_user(Authorize.get_jwt_subject(), db)
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

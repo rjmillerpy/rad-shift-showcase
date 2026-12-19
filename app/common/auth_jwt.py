@@ -46,6 +46,8 @@ ACCESS_TOKEN_TYPE = "access"  # nosec B105 - a token *type* label, not a secret
 CLAIM_SUBJECT = "sub"
 CLAIM_EXPIRES = "exp"
 CLAIM_TYPE = "type"
+# The sign-in (app/auth/sessions.py) the token belongs to.
+CLAIM_SESSION = "sid"
 # A token without these is rejected even if its signature is valid.
 REQUIRED_CLAIMS = [CLAIM_EXPIRES, CLAIM_SUBJECT]
 
@@ -89,6 +91,11 @@ class AccessTokenRequired(AuthJWTException):
     pass
 
 
+def session_id_of(claims: dict[str, Any]) -> int | None:
+    value = claims.get(CLAIM_SESSION)
+    return value if isinstance(value, int) else None
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -105,9 +112,15 @@ class AuthJWT:
         self._claims: dict[str, Any] | None = None
 
     # ── Issuing ───────────────────────────────────────────────────────────
-    def create_access_token(self, subject: str, expires_time: timedelta | None = None) -> str:
+    def create_access_token(
+        self,
+        subject: str,
+        expires_time: timedelta | None = None,
+        session_id: int | None = None,
+    ) -> str:
+        """A token for `subject`, tied to the sign-in it came from when one is given."""
         issued_at = _now()
-        claims = {
+        claims: dict[str, Any] = {
             CLAIM_SUBJECT: subject,
             "iat": int(issued_at.timestamp()),
             "nbf": int(issued_at.timestamp()),
@@ -116,6 +129,8 @@ class AuthJWT:
             CLAIM_TYPE: ACCESS_TOKEN_TYPE,
             "fresh": False,
         }
+        if session_id is not None:
+            claims[CLAIM_SESSION] = session_id
         return jwt.encode(claims, Config.JWT_SECRET_KEY, algorithm=ALGORITHM)
 
     # ── Verifying ─────────────────────────────────────────────────────────
@@ -138,6 +153,10 @@ class AuthJWT:
             return None
         subject = self._claims.get(CLAIM_SUBJECT)
         return subject if isinstance(subject, str) else None
+
+    def get_session_id(self) -> int | None:
+        """The sign-in the verified token belongs to, or None if it names none."""
+        return session_id_of(self._claims or {})
 
     def get_raw_jwt(self, encoded_token: str | None = None) -> dict[str, Any]:
         """Verify an access token passed in directly (e.g. an SSE query param)."""

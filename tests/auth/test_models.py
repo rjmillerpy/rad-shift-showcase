@@ -11,6 +11,7 @@ class TestUserModel:
                 "username": "model_test",
                 "password": "password123",
                 "email": "model@test.com",
+                "birthdate": "1990-05-17",
             },
         )
         assert resp.status_code == 200
@@ -30,6 +31,7 @@ class TestUserModel:
                 "username": "hash_test",
                 "password": "mypassword1",
                 "email": "hash@test.com",
+                "birthdate": "1990-05-17",
             },
         )
         resp = client.post(

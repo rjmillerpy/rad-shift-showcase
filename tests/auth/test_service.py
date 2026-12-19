@@ -17,13 +17,18 @@ from app.auth.constants import (
     VERIFICATION_TOKEN_EXPIRY_SECONDS,
 )
 from app.auth.models import User
-from app.auth.schema import AuthData
+from app.auth.schema import AuthData, SignupData
 
 
-def _payload(**overrides) -> AuthData:
-    base = {"username": "svc_user", "password": "password123", "email": "svc@test.com"}
+def _payload(**overrides) -> SignupData:
+    base = {
+        "username": "svc_user",
+        "password": "password123",
+        "email": "svc@test.com",
+        "birthdate": "1990-05-17",
+    }
     base.update(overrides)
-    return AuthData(**base)
+    return SignupData(**base)
 
 
 class TestRegisterUser:

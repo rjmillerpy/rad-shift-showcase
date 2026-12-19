@@ -16,17 +16,17 @@ PROJECT=radshift-e2e   # separate containers, images, and DB volume from your lo
 COMPOSE_FILES="compose.yaml:e2e/compose.e2e.yaml"
 APP_URL=http://localhost:3000
 API_URL=http://localhost:5000
-PORTS=(3000 5000 5433)
+PORTS=(3000 5000 5433 8025)
 if [[ "${E2E_TLS:-0}" = "1" ]]; then
   # Caddy is the only way in; the app's own ports are not published.
   COMPOSE_FILES="$COMPOSE_FILES:compose.tls.yaml"
   APP_URL=https://app.localhost
   API_URL=https://api.localhost
-  PORTS=(80 443 5433)
+  PORTS=(80 443 5433 8025)
 fi
 if [[ "${E2E_OBS:-0}" = "1" ]]; then
   COMPOSE_FILES="$COMPOSE_FILES:compose.observability.yaml"
-  PORTS+=(3001 8025 9090 9093)
+  PORTS+=(3001 9090 9093)
   # Item 26: the backend sends its traces to the overlay's Tempo.
   export E2E_OTLP_ENDPOINT=http://tempo:4318
 fi

@@ -7,12 +7,12 @@ from sqlalchemy.orm import Session
 from starlette.responses import StreamingResponse
 
 from app.auth.models import User
+from app.auth.sessions import live_claims
 from app.chronicle.constants import (
     CHRONICLE_DEFAULT_POSTS_PER_PAGE,
     CHRONICLE_MAX_POSTS_PER_PAGE,
 )
 from app.chronicle.service import generate_chronicle, stream_chronicle
-from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.db import SessionLocal, get_db
 from app.common.deps import optional_user
 from app.common.utils import get_user
@@ -56,10 +56,8 @@ def _resolve_username_from_token(token: str | None) -> str | None:
     """
     if not token:
         return None
-    try:
-        sub = AuthJWT().get_raw_jwt(token).get("sub")
-    except AuthJWTException:
-        return None
+    with SessionLocal() as db:
+        sub = (live_claims(token, db) or {}).get("sub")
     return sub if isinstance(sub, str) else None
 
 

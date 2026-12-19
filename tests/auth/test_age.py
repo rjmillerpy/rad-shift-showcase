@@ -4,7 +4,15 @@ from datetime import date
 
 import pytest
 
-from app.auth.age import NOT_A_BIRTHDATE, TOO_YOUNG, age_on, age_range, birthdate_problem, is_adult
+from app.auth.age import (
+    BIRTHDATE_REQUIRED,
+    NOT_A_BIRTHDATE,
+    TOO_YOUNG,
+    age_on,
+    age_range,
+    birthdate_problem,
+    is_adult,
+)
 
 TODAY = date(2026, 12, 13)
 
@@ -49,6 +57,13 @@ def test_signup_refuses_under_13(client):
         },
     )
     assert resp.status_code == 400 and resp.json()["detail"] == TOO_YOUNG
+
+
+def test_signup_refuses_a_missing_birthdate(client):
+    """The form asks for it, but leaving the form out must not skip the age check."""
+    body = {"username": "noage", "password": "password123!A", "email": "n@x.com"}
+    resp = client.post("/auth/signup", json=body)
+    assert resp.status_code == 400 and resp.json()["detail"] == BIRTHDATE_REQUIRED
 
 
 def test_birthdate_set_once_and_shown_as_a_range(client, create_user, auth_header):

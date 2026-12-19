@@ -1,6 +1,6 @@
 import bcrypt as _bcrypt
 from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Integer, String, Table, Text
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth import constants as auth_constants
 from app.auth.constants import MAX_PASSWORD_BYTES
@@ -97,3 +97,39 @@ class User(Base):
             password.encode("utf-8")[:MAX_PASSWORD_BYTES],
             self.password_hash.encode("utf-8"),
         )
+
+
+class UserSession(Base):
+    """One sign-in on one device. Only a hash of its secret is kept."""
+
+    __tablename__ = "user_sessions"
+    # Tokens name their session by id, so a deleted id must never come back.
+    # Postgres never reuses one; SQLite (the tests) does unless told not to.
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    device: Mapped[str] = mapped_column(String(auth_constants.MAX_DEVICE_LABEL_LEN))
+    created_at: Mapped[int] = mapped_column(Integer)
+    last_used_at: Mapped[int] = mapped_column(Integer)
+    ended_at: Mapped[int | None] = mapped_column(Integer)
+
+
+class AccountLink(Base):
+    """A one-time link sent by email: a password reset, or a new address to confirm."""
+
+    __tablename__ = "account_links"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(20))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    new_email: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[int] = mapped_column(Integer)
+    expires_at: Mapped[int] = mapped_column(Integer)
+    used_at: Mapped[int | None] = mapped_column(Integer)

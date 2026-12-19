@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, HTMLResponse, Response
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.auth.sessions import read_token, require_token
 from app.common.auth_jwt import AuthJWT, AuthJWTException
 from app.common.config import Config
 from app.common.db import get_db
@@ -88,7 +89,7 @@ widget_router = APIRouter()
 
 def _require_user(Authorize: AuthJWT, db: Session) -> User:
     """Extract and validate the authenticated user."""
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     user = get_user(Authorize.get_jwt_subject(), db)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -109,7 +110,7 @@ def browse_widgets(
 ) -> WidgetPageResponse:
     # /browse is public-read; a malformed token shouldn't block anon access.
     with contextlib.suppress(AuthJWTException):
-        Authorize.jwt_optional()
+        read_token(Authorize, db)
     widgets, has_more = list_widgets(
         db, status="approved", category=category, offset=offset, limit=limit
     )
@@ -459,7 +460,7 @@ def submit_telemetry(
     """Submit captured telemetry from a sandbox session for analysis."""
     from app.widgets.sandbox import analyze_telemetry
 
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     analysis = analyze_telemetry(telemetry.events)
     return TelemetryResponse.model_validate({"analysis": analysis, "widget_id": widget_id})
 

@@ -19,6 +19,9 @@ services:
   flagd:
     restart: unless-stopped
 
+  mailpit:
+    restart: unless-stopped
+
   backend:
     image: ${BACKEND_IMAGE:?set by scripts/deploy.py}
     build: !reset null

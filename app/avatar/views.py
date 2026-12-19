@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
+from app.auth.sessions import require_token
 from app.avatar.constants import MAX_PREVIEW_EMAIL_LEN, MAX_PREVIEW_USERNAME_LEN
 from app.avatar.generator import generate_avatar, generate_avatar_url
 from app.avatar.schema import AvatarUrlResponse
@@ -34,7 +35,7 @@ def regenerate_avatar(
     db: Session = Depends(get_db),
 ) -> AvatarUrlResponse:
     """Regenerate the current user's avatar from their identity hash."""
-    Authorize.jwt_required()
+    require_token(Authorize, db)
     username = Authorize.get_jwt_subject()
     user = get_user(username, db)
     if not user:
