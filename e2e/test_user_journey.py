@@ -9,16 +9,17 @@ import re
 import uuid
 
 import httpx
+from PIL import Image
 from playwright.sync_api import Locator, Page, expect
 
-from e2e.helpers import verification_token_for
+from e2e.helpers import latest_post_id, verification_token_for
 
 
 def _post_card(page: Page, text: str) -> Locator:
     """The feed card containing `text`: its nearest ancestor with the
     "Show/Hide interactions" toggle (action buttons are collapsed by default)."""
     return page.get_by_text(text, exact=True).locator(
-        "xpath=ancestor::div[.//button[contains(., 'interactions')]][1]"
+        "xpath=ancestor::article[.//button[contains(., 'interactions')]][1]"
     )
 
 
@@ -27,8 +28,7 @@ def _open_actions(card: Locator) -> None:
 
 
 def _like_count(card: Locator) -> Locator:
-    # PostActions renders the count as the <span> right after the Like button.
-    return card.locator("xpath=.//button[@title='Like']/following-sibling::span[1]")
+    return card.get_by_role("button", name="Like", exact=True).locator(".rs-action-count")
 
 
 def test_signup_verify_login_post_and_like(page: Page, new_user: dict) -> None:
@@ -83,6 +83,25 @@ def test_signup_verify_login_post_and_like(page: Page, new_user: dict) -> None:
     card = _post_card(page, text)
     _open_actions(card)
     expect(_like_count(card)).to_have_text("1")
+
+
+def test_saving_a_post_downloads_its_picture(
+    page: Page, api: httpx.Client, verified_user: dict
+) -> None:
+    """The picture library once choked on a CSS colour format, and only a browser could tell."""
+    headers = {"Authorization": f"Bearer {verified_user['access_token']}"}
+    text = f"Keep this one {uuid.uuid4().hex[:8]}"
+    api.post("/posts/add", data={"text": text}, headers=headers).raise_for_status()
+
+    page.goto("/login")
+    page.evaluate("t => localStorage.setItem('token', t)", verified_user["access_token"])
+    page.goto(f"/post/{latest_post_id(verified_user['username'])}")
+    with page.expect_download() as download:
+        page.get_by_title("Save (and download media/screenshot)").click()
+    picture = Image.open(download.value.path())
+    assert picture.format == "PNG"
+    assert picture.width > 300 and picture.height > 100
+    assert len(picture.convert("RGB").getcolors(1 << 24)) > 50, "the picture is blank"
 
 
 def test_anonymous_visitor_can_read_but_not_post(

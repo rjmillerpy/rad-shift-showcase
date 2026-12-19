@@ -102,3 +102,29 @@ def test_the_listen_statement_names_the_channel_events_are_sent_on():
     from app.realtime.bus import CHANNEL, LISTEN_STATEMENT
 
     assert f"LISTEN {CHANNEL}" == LISTEN_STATEMENT
+
+
+def test_the_account_lookup_never_runs_on_the_event_loop(client, ann, monkeypatch):
+    """It once did: with the database pool used up, the whole server froze for 30 seconds."""
+    import asyncio
+
+    from app.realtime import views
+
+    on_the_loop = []
+    look_up = views._user_for
+
+    def spy(token):
+        try:
+            asyncio.get_running_loop()
+            on_the_loop.append(True)
+        except RuntimeError:
+            on_the_loop.append(False)
+        return look_up(token)
+
+    monkeypatch.setattr(views, "_user_for", spy)
+    ws, socket = _connect(client, ann)
+    try:
+        assert json.loads(socket.receive_text()) == {"type": "ready"}
+    finally:
+        ws.__exit__(None, None, None)
+    assert on_the_loop == [False]

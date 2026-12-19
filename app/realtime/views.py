@@ -14,6 +14,7 @@ import logging
 import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from starlette.concurrency import run_in_threadpool
 
 from app.auth.models import User
 from app.common.auth_jwt import AuthJWT, AuthJWTException
@@ -59,7 +60,11 @@ async def live(socket: WebSocket) -> None:
     except (TimeoutError, ValueError, WebSocketDisconnect):
         await _close(socket, CLOSE_POLICY)
         return
-    found = _user_for(str(message.get("token", ""))) if message.get("type") == "auth" else None
+    found = None
+    if message.get("type") == "auth":
+        # Off the event loop: with every pooled connection busy, this lookup waits
+        # for one, and on the loop it would stop the requests that would free it.
+        found = await run_in_threadpool(_user_for, str(message.get("token", "")))
     if found is None:
         await _close(socket, CLOSE_POLICY)
         return
