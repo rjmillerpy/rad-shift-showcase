@@ -145,3 +145,9 @@ STREAK_WINDOW_DAYS = 400
 # Music links on a profile (app/profile/music.py).
 MAX_MUSIC_LINKS = 12
 MAX_MUSIC_LINK_CHARS = 500
+
+
+# The Soft Touch look (frontend revamp batch 0): material and colour theme ids,
+# listed in app/profile/schema.Material and ColourTheme. None means "follow
+# the device".
+DEFAULT_APPEARANCE_SETTINGS: dict = {"material": None, "theme": None}

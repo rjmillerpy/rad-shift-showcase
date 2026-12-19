@@ -155,6 +155,32 @@ class ChronicleSettingsRequest(BaseModel):
     theme: str | None = None
 
 
+# Mirrors MATERIALS and THEMES in the frontend's src/lib/softtouch/materials.ts.
+# A stored id the frontend has since dropped reads back as None.
+Material = Literal[
+    "rubber",
+    "felt",
+    "leather",
+    "glass",
+    "ceramic",
+    "walnut",
+    "marble",
+    "paper",
+    "linen",
+    "carbon",
+    "aluminium",
+    "obsidian",
+]
+ColourTheme = Literal["plum", "graphite", "teal", "tomato", "oat", "lilac"]
+
+
+class AppearanceSettingsRequest(BaseModel):
+    """Only the fields sent change; null clears one back to "follow the device"."""
+
+    material: Material | None = None
+    theme: ColourTheme | None = None
+
+
 class AgoraSettingsRequest(BaseModel):
     posts_per_page: int | None = None
     sort_by: str | None = None
@@ -305,6 +331,11 @@ class ChronicleSettingsResponse(FrozenModel):
     font_size: int
     line_height: float
     theme: str
+
+
+class AppearanceSettingsResponse(FrozenModel):
+    material: Material | None
+    theme: ColourTheme | None
 
 
 class AgoraSettingsResponse(FrozenModel):

@@ -1,6 +1,7 @@
 """Profile API endpoints — /me, /me/*-settings, uploads, the page editor, /{username}."""
 
 from collections.abc import Callable
+from typing import get_args
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
 from sqlalchemy.orm import Session
@@ -20,6 +21,7 @@ from .canvas_views import canvas_router
 from .constants import (
     DEFAULT_AGORA_SETTINGS,
     DEFAULT_ALGO_SETTINGS,
+    DEFAULT_APPEARANCE_SETTINGS,
     DEFAULT_BUBBLE_SETTINGS,
     DEFAULT_CHRONICLE_SETTINGS,
     MAX_USERNAME_PATH_LEN,
@@ -30,10 +32,14 @@ from .schema import (
     AgoraSettingsResponse,
     AlgoSettingsRequest,
     AlgoSettingsResponse,
+    AppearanceSettingsRequest,
+    AppearanceSettingsResponse,
     BubbleSettingsRequest,
     BubbleSettingsResponse,
     ChronicleSettingsRequest,
     ChronicleSettingsResponse,
+    ColourTheme,
+    Material,
     ProfileData,
     ProfilePictureReportResponse,
     ProfilePictureResponse,
@@ -233,6 +239,39 @@ def update_agora_settings(
 ) -> AgoraSettingsResponse:
     return AgoraSettingsResponse.model_validate(
         apply_settings_update(user, "agora_settings", DEFAULT_AGORA_SETTINGS, body, db)
+    )
+
+
+def _appearance(settings: dict) -> AppearanceSettingsResponse:
+    """Ids the frontend no longer offers (a retired material) read back as None."""
+    known = {
+        "material": get_args(Material),
+        "theme": get_args(ColourTheme),
+    }
+    return AppearanceSettingsResponse.model_validate(
+        {
+            key: settings.get(key) if settings.get(key) in allowed else None
+            for key, allowed in known.items()
+        }
+    )
+
+
+@profile_router.get("/me/appearance-settings")
+def get_appearance_settings(user: User = Depends(required_user)) -> AppearanceSettingsResponse:
+    """The Soft Touch material and colour theme saved on the account."""
+    return _appearance(
+        get_merged_settings(user, "appearance_settings", DEFAULT_APPEARANCE_SETTINGS)
+    )
+
+
+@profile_router.put("/me/appearance-settings")
+def update_appearance_settings(
+    body: AppearanceSettingsRequest,
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> AppearanceSettingsResponse:
+    return _appearance(
+        apply_settings_update(user, "appearance_settings", DEFAULT_APPEARANCE_SETTINGS, body, db)
     )
 
 

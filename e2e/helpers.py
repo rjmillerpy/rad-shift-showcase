@@ -109,6 +109,23 @@ def widget_id_titled(title: str) -> int:
     return row[0]
 
 
+def latest_post_id(username: str) -> int:
+    """The newest post by this person (creating a post does not return its id)."""
+    conn = psycopg2.connect(DB_DSN)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT max(p.id) FROM posts p JOIN users u ON u.id = p.user_id"
+                " WHERE u.username = %s",
+                (username,),
+            )
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    assert row and row[0], f"no post by {username}"
+    return row[0]
+
+
 def approve_widget(widget_id: int) -> None:
     """Approve a widget in the database: stands in for an admin's review."""
     conn = psycopg2.connect(DB_DSN)
