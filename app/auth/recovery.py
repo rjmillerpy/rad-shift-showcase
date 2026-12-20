@@ -130,7 +130,7 @@ def finish_password_reset(secret: str, password: str, db: Session) -> User:
     # The link reached this address, which is what verifying it proves.
     mark_verified(user)
     db.commit()
-    logger.info("Password reset for user %s", user.id)
+    logger.info("Sign-in reset by email for user %s", user.id)
     return user
 
 
@@ -141,7 +141,7 @@ def change_password(user: User, current: str, new: str, keep: int | None, db: Se
     _set_password(user, new, db)
     end_all_sessions(user, db, keep=keep)
     db.commit()
-    logger.info("Password changed for user %s", user.id)
+    logger.info("Sign-in changed by user %s", user.id)
 
 
 # ── Email address ─────────────────────────────────────────────────────────
