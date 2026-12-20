@@ -45,7 +45,7 @@ def list_followed(user: User, name_prefix: str, db: Session) -> tuple[list[dict]
         .join(followers, followers.c.followed_id == User.id)
         .filter(
             followers.c.follower_id == user.id,
-            User.is_banned == False,  # noqa: E712
+            ~User.is_hidden,
             User.username.ilike(f"{escaped}%", escape="\\"),
         )
         .order_by(func.lower(User.username))

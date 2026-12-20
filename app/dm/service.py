@@ -51,7 +51,7 @@ def _side(conv: DmConversation, me_id: int) -> str:
 
 def may_message(sender: User, recipient: User, db: Session) -> None:
     if (
-        recipient.is_banned
+        recipient.is_hidden
         or recipient.id == sender.id
         or is_blocked(int(sender.id), int(recipient.id), db)
     ):
@@ -130,7 +130,7 @@ def list_conversations(me: User, db: Session) -> list[dict[str, Any]]:
     out = []
     for conv in convs:
         other = db.get(User, other_id(conv, int(me.id)))
-        if other is None or other.is_banned or is_blocked(int(me.id), int(other.id), db):
+        if other is None or other.is_hidden or is_blocked(int(me.id), int(other.id), db):
             continue
         out.append(conversation_out(conv, me, db))
     return out

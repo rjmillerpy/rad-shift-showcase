@@ -52,7 +52,7 @@ def show_canvas(
 ) -> HTMLResponse:
     """Someone's canvas, for the sandboxed frame on their profile."""
     owner = get_user(username, db)
-    if owner is None or owner.is_banned or not has_canvas(owner):
+    if owner is None or owner.is_hidden or not has_canvas(owner):
         raise HTTPException(status_code=404, detail=CANVAS_NOT_FOUND)
     return HTMLResponse(
         canvas_document(owner.profile_canvas_html, owner.profile_canvas_css),  # type: ignore[arg-type]

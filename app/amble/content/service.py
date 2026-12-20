@@ -193,7 +193,7 @@ def _exclude_banned_authors_query(query: Query[PostModel]) -> Query[PostModel]:
     """Phase 2.3a — Skip posts whose author is banned. Joins User via the
     existing PostModel.user_id FK; a banned author's cells never surface
     in an amble anchor regardless of the binding pointing at them."""
-    return query.join(User, PostModel.user_id == User.id).filter(User.is_banned.is_(False))
+    return query.join(User, PostModel.user_id == User.id).filter(~User.is_hidden)
 
 
 def _followed_user_ids(current_user: User | None, db: Session) -> list[int]:

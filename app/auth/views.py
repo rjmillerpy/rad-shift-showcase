@@ -3,6 +3,7 @@
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
+from app.account.deletion import cancel_deletion
 from app.auth.account_views import account_router, set_session_cookie
 from app.auth.schema import AuthData, LoginResponse, PromoteAdminRequest, SignupData
 from app.auth.service import (
@@ -53,8 +54,11 @@ def login(
     end_session_of(rs_session, db)  # this browser's last sign-in, replaced by the new one
     session, secret = start_session(user, request.headers.get("user-agent"), db)
     set_session_cookie(response, secret)
+    cancelled = cancel_deletion(user, db)
     token = Authorize.create_access_token(subject=user.username, session_id=session.id)
-    return LoginResponse(access_token=token, email_verified=user.email_verified)
+    return LoginResponse(
+        access_token=token, email_verified=user.email_verified, deletion_cancelled=cancelled
+    )
 
 
 @auth_router.get("/verify")

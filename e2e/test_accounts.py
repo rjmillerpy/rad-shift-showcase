@@ -129,3 +129,27 @@ def test_changing_the_email_address_and_password(
     login = {"username": name, "password": "a-new-password-3"}
     assert api.post("/auth/login", json=login).status_code == 200
     _signed_in(page, name)
+
+
+def test_download_then_delete_then_keep_the_account(page: Page, verified_user: dict) -> None:
+    name, password = verified_user["username"], verified_user["password"]
+    _sign_in(page, name, password)
+    expect(page).not_to_have_url(re.compile("/login"))
+    _signed_in(page, name)
+
+    # A copy of the data, as a zip, in the browser's downloads.
+    page.get_by_label("Password to download your data", exact=True).fill(password)
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Download my data").click()
+    assert download.value.suggested_filename == f"radshift-data-{name}.zip"
+
+    # Deleting asks twice, then signs out and says when.
+    page.get_by_label("Password to delete your account", exact=True).fill(password)
+    page.get_by_role("button", name="Delete my account").click()
+    page.get_by_role("button", name="Yes, delete my account").click()
+    expect(page).to_have_url(re.compile(r"/login\?deleted=\d+"))
+    expect(page.get_by_text("Your account will be deleted on")).to_be_visible()
+
+    # Signing in again keeps it, and says so.
+    _sign_in(page, name, password)
+    expect(page.get_by_text("Welcome back. Your account won't be deleted.")).to_be_visible()

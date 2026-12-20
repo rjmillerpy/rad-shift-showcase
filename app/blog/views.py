@@ -127,7 +127,7 @@ def report_blog(
     blog = (
         db.query(BlogPost)
         .join(User, User.id == BlogPost.user_id)
-        .filter(BlogPost.id == post_id, BlogPost.is_published.is_(True), User.is_banned.is_(False))
+        .filter(BlogPost.id == post_id, BlogPost.is_published.is_(True), ~User.is_hidden)
         .first()
     )
     if blog is None:

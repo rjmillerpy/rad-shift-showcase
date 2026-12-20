@@ -322,7 +322,7 @@ def _report_profile_part(
 ) -> ProfilePictureReportResponse:
     label, present = _PROFILE_PARTS[target]
     owner = get_user(username, db)
-    if owner is None or owner.is_banned or not present(owner):
+    if owner is None or owner.is_hidden or not present(owner):
         raise HTTPException(status_code=404, detail=f"Profile {label} not found")
     if owner.id == user.id:
         raise HTTPException(status_code=400, detail=f"You can't report your own {label}")
@@ -340,7 +340,7 @@ def get_user_profile(
     db: Session = Depends(get_db),
 ) -> ProfileResponse:
     user = get_user(username, db)
-    if not user:
+    if not user or user.is_leaving:
         raise HTTPException(status_code=404, detail="User not found")
 
     current_user = None

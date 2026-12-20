@@ -1,8 +1,11 @@
-"""Account endpoints: staying signed in, signing out, passwords and email address."""
+"""Account endpoints: staying signed in, signing out, passwords, email address,
+deleting the account and taking a copy of its data."""
 
 from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, HTTPException, Request, Response
 from sqlalchemy.orm import Session
 
+from app.account import deletion
+from app.account.export import export_zip
 from app.auth import recovery, sessions
 from app.auth.constants import SESSION_COOKIE, SESSION_COOKIE_PATH, SESSION_MAX_SECONDS
 from app.auth.models import User
@@ -11,8 +14,10 @@ from app.auth.schema import (
     ChangeEmailRequest,
     ChangePasswordRequest,
     ConfirmEmailRequest,
+    DeletionScheduled,
     ForgotPasswordRequest,
     LoginResponse,
+    PasswordCheck,
     ResetPasswordRequest,
     SessionListResponse,
     SessionResponse,
@@ -25,6 +30,11 @@ from app.common.schema import MessageResponse
 from app.common.utils import get_user
 
 account_router = APIRouter()
+
+
+class ZipResponse(Response):
+    media_type = "application/zip"
+
 
 RESET_SENT = "If an account uses that address, we've sent it a link. It works for one hour."
 
@@ -223,3 +233,44 @@ def confirm_email(
     if previous:
         later.add_task(mail.send_email_changed_email, previous, str(user.username))
     return MessageResponse(message="Your email address is changed.")
+
+
+# ── Leaving ───────────────────────────────────────────────────────────────
+
+
+@account_router.post(
+    "/export",
+    dependencies=[Depends(own_site_only)],
+    response_class=ZipResponse,
+    responses={200: {"content": {"application/zip": {}}, "description": "Your data, zipped"}},
+)
+def export_data(
+    body: PasswordCheck, user: User = Depends(account_user), db: Session = Depends(get_db)
+) -> ZipResponse:
+    """A zip of everything this account has, for the person to keep."""
+    if not user.check_password(body.password):
+        raise HTTPException(status_code=400, detail="That password isn't right.")
+    name = f"radshift-data-{user.username}.zip"
+    return ZipResponse(
+        export_zip(user, db),
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+@account_router.post("/delete-account", dependencies=[Depends(own_site_only)])
+def delete_account(
+    body: PasswordCheck,
+    response: Response,
+    user: User = Depends(account_user),
+    db: Session = Depends(get_db),
+) -> DeletionScheduled:
+    """Sign out everywhere and erase the account in 30 days, unless they sign in again."""
+    try:
+        erase_at = deletion.request_deletion(user, body.password, db)
+    except recovery.AccountError as err:
+        raise _refused(err) from err
+    clear_session_cookie(response)
+    return DeletionScheduled(
+        message="Your account will be deleted in 30 days. Sign in before then to keep it.",
+        erase_at=erase_at,
+    )

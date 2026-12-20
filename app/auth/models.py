@@ -1,5 +1,6 @@
 import bcrypt as _bcrypt
-from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Integer, String, Table, Text
+from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Integer, String, Table, Text, or_
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.auth import constants as auth_constants
@@ -68,6 +69,10 @@ class User(Base):
     # Suspended until then (one moderator, 7 days at most): they can read but
     # not act, and what they've posted stays up.
     suspended_until = Column(Integer, nullable=True)
+    # Deleting an account (app/account): asked for at, and erased at. Erasing
+    # empties this row; it stays so moderation records still point somewhere.
+    deletion_requested_at = Column(Integer, nullable=True, index=True)
+    deleted_at = Column(Integer, nullable=True)
 
     posts = relationship("PostModel", back_populates="user", cascade="all, delete-orphan")
     followed = relationship(
@@ -78,6 +83,27 @@ class User(Base):
         backref="followers",
     )
     reposts = relationship("Repost", back_populates="user")
+
+    @hybrid_property
+    def is_hidden(self) -> bool:
+        """Banned, leaving or gone: their profile, posts and messages aren't shown."""
+        return bool(
+            self.is_banned or self.deletion_requested_at is not None or self.deleted_at is not None
+        )
+
+    @property
+    def is_leaving(self) -> bool:
+        """Deleting their account: waiting out the 30 days, or already erased."""
+        return self.deletion_requested_at is not None or self.deleted_at is not None
+
+    @is_hidden.inplace.expression
+    @classmethod
+    def _is_hidden_expression(cls):  # type: ignore[no-untyped-def]
+        return or_(
+            cls.is_banned.is_(True),
+            cls.deletion_requested_at.is_not(None),
+            cls.deleted_at.is_not(None),
+        )
 
     def set_password(self, password: str) -> None:
         encoded = password.encode("utf-8")

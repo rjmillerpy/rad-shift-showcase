@@ -47,7 +47,7 @@ def notify(
     if kind not in KINDS or recipient_id == actor.id:
         return
     recipient = db.get(User, recipient_id)
-    if recipient is None or recipient.is_banned or kind in kinds_off(recipient):
+    if recipient is None or recipient.is_hidden or kind in kinds_off(recipient):
         return
     if is_blocked(recipient_id, int(actor.id), db):
         return
@@ -120,7 +120,7 @@ def grouped(user: User, db: Session) -> list[dict[str, Any]]:
         db.query(Notification, User.username, GroupChat.name)
         .join(User, User.id == Notification.actor_id)
         .outerjoin(GroupChat, GroupChat.id == Notification.group_chat_id)
-        .filter(Notification.user_id == user.id, User.is_banned.is_(False))
+        .filter(Notification.user_id == user.id, ~User.is_hidden)
     )
     if hidden:
         query = query.filter(Notification.actor_id.not_in(hidden))

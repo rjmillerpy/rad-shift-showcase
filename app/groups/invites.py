@@ -61,7 +61,7 @@ def is_minor(user: User) -> bool:
 
 
 def _may_invite(me: User, them: User, chat: GroupChat, inside: set[int], db: Session) -> bool:
-    if them.id == me.id or them.is_banned or int(them.id) in inside:
+    if them.id == me.id or them.is_hidden or int(them.id) in inside:
         return False
     if blocked_either_way(int(them.id), db) & (inside | {int(me.id)}):
         return False

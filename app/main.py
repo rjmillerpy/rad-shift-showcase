@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from app.common.auth_jwt import AuthJWTException
 
+from .account.deletion import tidy
 from .amble.avatar.views import amble_avatar_router
 from .amble.content import bindings as amble_bindings
 from .amble.content.views import amble_content_router
@@ -41,7 +42,6 @@ from .metrics.views import metrics_router
 from .moderation.views import moderation_router
 from .notifications.views import notifications_router
 from .plugins import edition
-from .posts.purge import purge_deleted
 from .posts.views import posts_router
 from .profile.views import profile_router
 from .ratelimit.deps import enforce_rate_limits
@@ -58,8 +58,8 @@ from .widgets.views import widget_router
 
 logger = logging.getLogger(__name__)
 
-# Hourly: erase what people deleted, once its waiting time is over.
-janitor = Janitor(purge_deleted)
+# Hourly: erase what people deleted (posts, blogs, accounts), once its waiting time is over.
+janitor = Janitor(tidy)
 
 # One per process (None when tracing is off): spans are batched, and the
 # lifespan flushes the last batch on shutdown.

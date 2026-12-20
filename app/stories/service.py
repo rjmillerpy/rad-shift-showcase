@@ -115,7 +115,7 @@ def create_story(
 
 def live_stories(owner: User, viewer: User | None, db: Session, now: int) -> list[dict]:
     """The owner's stories that are up, oldest first (the order they play in)."""
-    if owner.is_banned or (viewer is not None and is_blocked(int(owner.id), int(viewer.id), db)):
+    if owner.is_hidden or (viewer is not None and is_blocked(int(owner.id), int(viewer.id), db)):
         return []
     stories = (
         db.query(Story)
@@ -133,7 +133,7 @@ def live_stories(owner: User, viewer: User | None, db: Session, now: int) -> lis
 
 def story_summary(owner: User, viewer: User | None, db: Session, now: int) -> tuple[int, bool]:
     """(stories up, whether the viewer has seen every one) for the profile ring."""
-    if owner.is_banned or (viewer is not None and is_blocked(int(owner.id), int(viewer.id), db)):
+    if owner.is_hidden or (viewer is not None and is_blocked(int(owner.id), int(viewer.id), db)):
         return 0, False
     ids = _ids(db.query(Story.id).filter(_is(Story.user_id == owner.id), _live(now)))
     if not ids or viewer is None:
@@ -151,7 +151,7 @@ def story_summary(owner: User, viewer: User | None, db: Session, now: int) -> tu
 def live_story(story_id: int, db: Session, now: int) -> Story:
     story = db.query(Story).filter(Story.id == story_id, _live(now)).first()
     owner = db.get(User, story.user_id) if story else None
-    if story is None or owner is None or owner.is_banned:
+    if story is None or owner is None or owner.is_hidden:
         raise HTTPException(status_code=404, detail=ERROR_STORY_NOT_FOUND)
     return story
 

@@ -69,3 +69,16 @@ class SessionListResponse(FrozenModel):
 class LoginResponse(FrozenModel):
     access_token: str
     email_verified: bool
+    # Signing in stopped this account's deletion (app/account/deletion.py).
+    deletion_cancelled: bool = False
+
+
+class PasswordCheck(BaseModel):
+    """Saying it's really you before something you can't take back."""
+
+    password: str = Field(..., min_length=1, max_length=200)
+
+
+class DeletionScheduled(FrozenModel):
+    message: str
+    erase_at: int

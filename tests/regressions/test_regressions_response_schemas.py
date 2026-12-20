@@ -39,6 +39,7 @@ _NON_JSON = {
     ("GET", "/widgets/sdk.js"): "application/javascript",
     ("GET", "/profile/{username}/canvas"): "text/html",
     ("GET", "/widgets/assets/freedoom/{name}"): "application/octet-stream",
+    ("POST", "/auth/export"): "application/zip",
 }
 
 

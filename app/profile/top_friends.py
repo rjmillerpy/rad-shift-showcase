@@ -32,7 +32,7 @@ def top_friends_of(user: User, db: Session) -> list[dict]:
         .filter(
             followers.c.follower_id == user.id,
             User.id.in_(stored[:MAX_TOP_FRIENDS]),
-            User.is_banned == False,  # noqa: E712
+            ~User.is_hidden,
         )
         .all()
     )
@@ -65,7 +65,7 @@ def set_top_friends(user: User, usernames: list[str], db: Session) -> list[dict]
         .filter(
             followers.c.follower_id == user.id,
             User.username.in_(usernames),
-            User.is_banned == False,  # noqa: E712
+            ~User.is_hidden,
         )
         .all()
     )

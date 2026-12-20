@@ -42,7 +42,7 @@ def wanted_topics(db: Session) -> list[WantedTopic]:
     with_settings = (
         db.query(User)
         .filter(or_(User.bubble_settings.is_not(None), User.algo_settings.is_not(None)))
-        .filter(User.is_banned.is_(False))
+        .filter(~User.is_hidden)
         .order_by(User.id.desc())
         .limit(MAX_READERS_SCANNED)
     )

@@ -34,10 +34,11 @@ def get_metadata(post: PostModel) -> dict:
 
 
 def by_active_authors(query: Query[PostModel]) -> Query[PostModel]:
-    """Leave out posts whose author is banned: while banned, their posts vanish
-    from feeds, replies, search and direct links; unbanning brings them back."""
-    banned = select(User.id).where(User.is_banned.is_(True))
-    return query.filter(PostModel.user_id.not_in(banned))
+    """Leave out posts whose author is banned or leaving: their posts vanish from
+    feeds, replies, search and direct links; unbanning, or signing in again
+    before the account is erased, brings them back."""
+    hidden = select(User.id).where(User.is_hidden)
+    return query.filter(PostModel.user_id.not_in(hidden))
 
 
 def _exclude_drafts_query(base_query: Query[PostModel]) -> Query[PostModel]:
