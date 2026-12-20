@@ -1,6 +1,6 @@
 """A post's topics: its tags and #hashtags, lowercased, for tailoring feeds.
 
-Written once, when the post is made (posts are never edited), to the
+Written when the post is made, and again when its text is edited, to the
 post_topics table that app/posts/tailoring.py reads. Scraped posts get the
 topics configured on their source as tags (app/generators/post_metadata.py).
 """

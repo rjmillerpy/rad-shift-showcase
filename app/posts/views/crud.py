@@ -14,6 +14,7 @@ from app.common.db import get_db
 from app.common.deps import optional_user, required_user, verified_user
 from app.widgets.models import Widget
 
+from ..changes import delete_post, earlier_versions, edit_post
 from ..constants import ERROR_WIDGET_NOT_SHAREABLE, MAX_POST_TEXT_CHARS, WIDGET_APPROVED
 from ..feeds import (
     get_replies_formatted,
@@ -24,7 +25,11 @@ from ..feeds import (
 from ..models import MAX_CONTENT_WARNING_LENGTH, AiLabel
 from ..schema import (
     DraftsResponse,
+    EarlierVersion,
+    EarlierVersionsResponse,
     PostCreatedResponse,
+    PostEditedResponse,
+    PostEditRequest,
     PostStatusResponse,
     RepliesResponse,
     SavedPostsResponse,
@@ -190,6 +195,39 @@ def get_post_replies(
         current_user=current_user,
     )
     return RepliesResponse(replies=replies)
+
+
+@router.put("/{post_id}")
+def edit_own_post(
+    post_id: int,
+    body: PostEditRequest,
+    user: User = Depends(verified_user),
+    db: Session = Depends(get_db),
+) -> PostEditedResponse:
+    post = edit_post(post_id, body.text, user, db)
+    return PostEditedResponse.model_validate(
+        {"post_id": post.id, "text": post.text, "edited_at": post.edited_at}
+    )
+
+
+@router.delete("/{post_id}")
+def delete_own_post(
+    post_id: int,
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> PostStatusResponse:
+    delete_post(post_id, user, db)
+    return PostStatusResponse(status="deleted", post_id=post_id)
+
+
+@router.get("/{post_id}/edits")
+def get_earlier_versions(post_id: int, db: Session = Depends(get_db)) -> EarlierVersionsResponse:
+    return EarlierVersionsResponse(
+        versions=[
+            EarlierVersion(text=edit.text, replaced_at=edit.replaced_at)
+            for edit in earlier_versions(post_id, db)
+        ]
+    )
 
 
 def _ai_label(disclosed: bool, content_credentials: bool) -> AiLabel | None:

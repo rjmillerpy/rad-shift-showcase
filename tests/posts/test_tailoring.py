@@ -4,7 +4,9 @@ import time
 
 import pytest
 
+from app.auth.models import User
 from app.engagement.models import PostTrending
+from app.posts.feeds import OWN_POST_ON_TOP_SECONDS
 
 # Every boost off, so a test turns on only the one it's about.
 NEUTRAL = {
@@ -121,3 +123,45 @@ def test_category_diversity_spreads_a_pages_topics(client, reader, posts):
 def test_signed_out_readers_get_the_untailored_feed(client, posts):
     posts("old #x", "new")
     assert [p["text"] for p in client.get("/posts/algo").json()["posts"]] == ["new", "old #x"]
+
+
+OWN_POST_SETTINGS = [{}, {"engagement_enabled": False}, {"randomness": 1, "category_diversity": 1}]
+
+
+@pytest.mark.parametrize("settings", OWN_POST_SETTINGS)
+def test_your_own_new_posts_come_first_newest_on_top(
+    client, reader, posts, create_post, db_session, settings
+):
+    headers = reader(**settings)
+    me = db_session.query(User).filter_by(username="reader").one()
+    now = int(time.time())
+    create_post(me, text="mine, first #cats", unix_timestamp=now - 600)
+    create_post(me, text="mine, second #cats", unix_timestamp=now - 300)
+    loved, *_ = posts("loved #cats", "newer than mine #cats", "newest #dogs")
+    loved.likes = 500
+    db_session.commit()
+
+    feed = _algo(client, headers)
+
+    assert feed[:2] == ["mine, second #cats", "mine, first #cats"]
+    assert len(feed) == 5
+    pages = [_algo(client, headers, offset=i, limit=1)[0] for i in range(5)]
+    assert sorted(pages) == sorted(feed)
+    assert pages[:2] == feed[:2]
+
+
+def test_after_an_hour_your_own_post_ranks_like_any_other(
+    client, reader, posts, create_post, db_session
+):
+    headers = reader()
+    me = db_session.query(User).filter_by(username="reader").one()
+    create_post(me, text="mine", unix_timestamp=int(time.time()) - OWN_POST_ON_TOP_SECONDS - 5)
+    posts("someone else's")
+    assert _algo(client, headers) == ["someone else's", "mine"]
+
+
+def test_nobody_else_gets_your_new_post_on_top(client, reader, posts, author, create_post):
+    create_post(author, text="theirs", unix_timestamp=int(time.time()) - 600)
+    posts("later")
+    assert _algo(client, reader()) == ["later", "theirs"]
+    assert _algo(client, {}) == ["later", "theirs"]

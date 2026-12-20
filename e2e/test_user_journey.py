@@ -59,7 +59,8 @@ def test_signup_verify_login_post_and_like(page: Page, new_user: dict) -> None:
     page.get_by_role("button", name="Login").click()
 
     expect(page.get_by_text("Choose your experience")).to_be_visible()
-    assert page.evaluate("localStorage.getItem('token')"), "no JWT stored after login"
+    token = page.evaluate("localStorage.getItem('token')")
+    assert token, "no JWT stored after login"
 
     # ── Write a post from the classic feed ────────────────────────────────
     text = f"Hello from the e2e suite {uuid.uuid4().hex[:8]}"

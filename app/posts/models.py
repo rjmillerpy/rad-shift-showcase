@@ -9,18 +9,12 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
-    event,
 )
-from sqlalchemy.orm import (
-    Mapped,
-    ORMExecuteState,
-    Session,
-    mapped_column,
-    relationship,
-    with_loader_criteria,
-)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.common.db import Base
+from app.common.hidden_rows import INCLUDE_REMOVED as INCLUDE_REMOVED
+from app.common.hidden_rows import hide_when_set
 
 # Imported, not named by string: a process that loads posts without the widget
 # routes (the engagement aggregator) must still be able to resolve the relationship.
@@ -78,6 +72,10 @@ class PostModel(Base):
     # A moderator took it down. Hidden from every query (below)
     # rather than deleted, so a won appeal brings it back whole.
     removed_at = Column(Integer, nullable=True)
+    # Its author deleted it: hidden the same way, then erased (purge.py).
+    deleted_at = Column(Integer, nullable=True, index=True)
+    # When its text was last changed after publishing (earlier texts: PostEdit).
+    edited_at = Column(Integer, nullable=True)
     # A store widget shared in the post, played inside it. Only an approved
     # widget can be shared; the post stays if the widget is deleted.
     widget_id = Column(Integer, ForeignKey("widgets.id", ondelete="SET NULL"), nullable=True)
@@ -164,23 +162,18 @@ class PostTopic(Base):
     topic: Mapped[str] = mapped_column(String(MAX_TOPIC_LENGTH), primary_key=True, index=True)
 
 
-INCLUDE_REMOVED = "include_removed"
+class PostEdit(Base):
+    """What a published post said before one of its edits."""
+
+    __tablename__ = "post_edits"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    post_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("posts.id", ondelete="CASCADE"), index=True
+    )
+    text: Mapped[str] = mapped_column(String)
+    # When this text was replaced.
+    replaced_at: Mapped[int] = mapped_column(Integer)
 
 
-@event.listens_for(Session, "do_orm_execute")
-def _hide_removed_posts(state: ORMExecuteState) -> None:
-    """Posts a moderator removed are invisible to every query, in one place.
-
-    The row stays, with its likes and replies, so winning an appeal brings
-    the post back as it was. Code that must see removed posts says so:
-    .execution_options(include_removed=True).
-    """
-    if (
-        state.is_select
-        and not state.is_column_load
-        and not state.is_relationship_load
-        and not state.execution_options.get(INCLUDE_REMOVED, False)
-    ):
-        state.statement = state.statement.options(
-            with_loader_criteria(PostModel, PostModel.removed_at.is_(None), include_aliases=True)
-        )
+hide_when_set(PostModel, PostModel.removed_at, PostModel.deleted_at)

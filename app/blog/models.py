@@ -2,6 +2,7 @@ from sqlalchemy import JSON, Boolean, Column, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
 
 from app.common.db import Base
+from app.common.hidden_rows import hide_when_set
 
 
 class BlogPost(Base):
@@ -34,6 +35,8 @@ class BlogPost(Base):
     published_at = Column(Integer, nullable=True)
     created_at = Column(Integer, nullable=False)
     updated_at = Column(Integer, nullable=True)
+    # Its author deleted it: hidden from every query, then erased (app/posts/purge.py).
+    deleted_at = Column(Integer, nullable=True, index=True)
 
     # Stats
     reading_time_minutes = Column(Integer, default=1, nullable=False)
@@ -51,3 +54,6 @@ class BlogView(Base):
     view_timestamp = Column(Integer, nullable=False)
     read_time_seconds = Column(Integer, default=0, nullable=False)
     ip_hash = Column(String(64), nullable=True)
+
+
+hide_when_set(BlogPost, BlogPost.deleted_at)

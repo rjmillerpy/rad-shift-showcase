@@ -75,6 +75,8 @@ class TestEndpointResponseTimes:
     THRESHOLD_MS = 500  # 500ms per request (generous for SQLite TestClient)
 
     def test_signup_response_time(self, client):
+        # The first request after a start also prepares every route, once; that isn't signup.
+        _signup(client, "perf_warm_up")
         mean, p95, mx = _benchmark(lambda: _signup(client, f"perf_signup_{time.perf_counter_ns()}"))
         assert p95 < self.THRESHOLD_MS / 1000, (
             f"Signup p95={p95 * 1000:.0f}ms exceeds {self.THRESHOLD_MS}ms"

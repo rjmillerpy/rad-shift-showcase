@@ -73,6 +73,10 @@ class PostResponse:
     is_me: bool | None = None
     media_metadata: dict | None = None
     quoted_post: dict | None = None
+    # It quotes or answers a post that was deleted or taken down.
+    quote_unavailable: bool = False
+    # When its text was last changed after publishing; GET /posts/{id}/edits has the rest.
+    edited_at: int | None = None
     content_warning: str | None = None
     # Why the post is labelled AI-generated: author, content_credentials, moderator.
     ai_label: str | None = None
@@ -130,6 +134,29 @@ class PostStatusResponse(FrozenModel):
 
     status: str
     post_id: int
+
+
+class PostEditRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(..., max_length=MAX_POST_TEXT_CHARS)
+
+
+class PostEditedResponse(FrozenModel):
+    post_id: int
+    text: str
+    edited_at: int | None  # null for a draft
+
+
+class EarlierVersion(FrozenModel):
+    text: str
+    replaced_at: int
+
+
+class EarlierVersionsResponse(FrozenModel):
+    """What a post said before each edit, newest first."""
+
+    versions: list[EarlierVersion]
 
 
 class LikeToggleResponse(FrozenModel):

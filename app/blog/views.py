@@ -30,6 +30,7 @@ from app.blog.schema import (
 from app.blog.service import (
     blog_post_to_dict,
     create_blog_post,
+    delete_blog_post,
     get_blog_post_by_id,
     get_visible_blog_by_slug,
     list_blog_posts,
@@ -90,6 +91,17 @@ def update_blog(
     post = _require_owner_post(post_id, user.id, db)
     post = update_blog_post(post, body, db)
     return BlogPostResponse.model_validate({"blog_post": blog_post_to_dict(post)})
+
+
+@blog_router.delete("/{post_id}")
+def delete_blog(
+    post_id: int,
+    Authorize: AuthJWT = Depends(),
+    db: Session = Depends(get_db),
+) -> StatusResponse:
+    user = _require_user(Authorize, db)
+    delete_blog_post(_require_owner_post(post_id, user.id, db), db)
+    return StatusResponse(status="deleted")
 
 
 @blog_router.post("/{post_id}/publish")

@@ -171,7 +171,7 @@ Material = Literal[
     "aluminium",
     "obsidian",
 ]
-ColourTheme = Literal["plum", "graphite", "teal", "tomato", "oat", "lilac"]
+ColourTheme = Literal["white", "plum", "graphite", "teal", "tomato", "oat", "lilac"]
 
 
 class AppearanceSettingsRequest(BaseModel):

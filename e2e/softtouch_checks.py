@@ -33,7 +33,7 @@ MATERIALS = (
     "aluminium",
     "obsidian",
 )
-THEMES = ("plum", "graphite", "teal", "tomato", "oat", "lilac")
+THEMES = ("white", "plum", "graphite", "teal", "tomato", "oat", "lilac")
 
 MIN_CLEARANCE_PX = 4.0
 

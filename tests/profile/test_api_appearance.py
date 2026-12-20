@@ -58,3 +58,11 @@ def test_a_retired_material_already_saved_reads_back_as_following_the_device(
 def test_the_look_is_private_to_the_account(client):
     assert client.get(URL).status_code == 401
     assert client.put(URL, json={"material": "felt"}).status_code == 401
+
+
+def test_the_white_theme_can_be_saved(client, create_user, auth_header):
+    create_user(username="mason")
+    headers = auth_header("mason")
+    look = {"material": "marble", "theme": "white"}
+    assert client.put(URL, json=look, headers=headers).status_code == 200
+    assert client.get(URL, headers=headers).json() == look

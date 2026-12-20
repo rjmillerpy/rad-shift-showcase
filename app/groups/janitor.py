@@ -7,6 +7,7 @@ read already hides these, so nothing depends on this running on time.
 
 import logging
 import threading
+from collections.abc import Callable
 
 from sqlalchemy import exists, or_
 from sqlalchemy.orm import Session, aliased
@@ -85,9 +86,11 @@ def tidy(db: Session) -> None:
 
 
 class Janitor:
-    """A daemon thread; safe to run in several processes (each step is idempotent)."""
+    """A daemon thread; safe to run in several processes (each step is idempotent).
+    Does this module's tidying, then any other domain's it was given."""
 
-    def __init__(self) -> None:
+    def __init__(self, *others: Callable[[Session], None]) -> None:
+        self._others = others
         self._stop = threading.Event()
 
     def start(self) -> None:
@@ -101,11 +104,9 @@ class Janitor:
 
     def _run(self, stop: threading.Event) -> None:
         while not stop.wait(EVERY_SECONDS):
-            try:
-                with database.SessionLocal() as db:
-                    tidy(db)
-            except Exception:  # the next hour tries again
-                logger.exception("groups.tidy_failed")
-
-
-janitor = Janitor()
+            for step in (tidy, *self._others):
+                try:
+                    with database.SessionLocal() as db:
+                        step(db)
+                except Exception:  # the next hour tries again
+                    logger.exception("janitor.tidy_failed", extra={"step": step.__name__})

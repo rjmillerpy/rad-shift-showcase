@@ -83,6 +83,18 @@ def _exclude_slopped_query(
     return base_query.filter(~PostModel.id.in_(slopped_ids))
 
 
+def is_quote_gone(post: PostModel) -> bool:
+    """Whether the post it quotes or replies to was deleted or taken down.
+
+    A query that loads parent_post along with the post leaves a hidden one
+    out; following the relationship later still finds it, so check both.
+    """
+    if post.parent_post_id is None:
+        return False
+    parent = post.parent_post
+    return parent is None or parent.removed_at is not None or parent.deleted_at is not None
+
+
 def build_quoted_post(post: PostModel) -> dict | None:
     """Return a small dict describing the parent post being quoted, or None.
 
@@ -90,7 +102,7 @@ def build_quoted_post(post: PostModel) -> dict | None:
     view, so a warned post shows only its warning there (frontend
     postSafety.quotedBrief), and an AI-labelled one carries the tag.
     """
-    if not post.parent_post_id or not post.parent_post:
+    if not post.parent_post or is_quote_gone(post):
         return None
     parent = post.parent_post
     return {
@@ -248,6 +260,8 @@ def _build_single_response(
         reposted_by=(repost_map or {}).get(post.id, []) if repost_map else None,
         media_metadata=post.media_metadata,
         quoted_post=build_quoted_post(post),
+        quote_unavailable=is_quote_gone(post),
+        edited_at=post.edited_at,
         content_warning=post.content_warning,
         ai_label=post.ai_label,
         community_note=shown_notes.get(post.id),

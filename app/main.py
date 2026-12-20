@@ -29,7 +29,7 @@ from .flags import service as flags
 from .follow.views import follow_router
 from .generators.scheduler import scheduler_enabled, start_scheduler, stop_scheduler
 from .generators.views import generator_router
-from .groups.janitor import janitor
+from .groups.janitor import Janitor
 from .groups.views import groups_router
 from .health.views import health_router
 from .logs.constants import REQUEST_ID_HEADER
@@ -41,6 +41,7 @@ from .metrics.views import metrics_router
 from .moderation.views import moderation_router
 from .notifications.views import notifications_router
 from .plugins import edition
+from .posts.purge import purge_deleted
 from .posts.views import posts_router
 from .profile.views import profile_router
 from .ratelimit.deps import enforce_rate_limits
@@ -56,6 +57,9 @@ from .web_analytics.views import analytics_router
 from .widgets.views import widget_router
 
 logger = logging.getLogger(__name__)
+
+# Hourly: erase what people deleted, once its waiting time is over.
+janitor = Janitor(purge_deleted)
 
 # One per process (None when tracing is off): spans are batched, and the
 # lifespan flushes the last batch on shutdown.

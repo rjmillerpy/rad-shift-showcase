@@ -22,6 +22,7 @@ from app.blog.content import (
 )
 from app.blog.models import BlogPost
 from app.blog.schema import BlogCreateRequest, BlogUpdateRequest
+from app.common.hidden_rows import INCLUDE_REMOVED
 
 logger = logging.getLogger(__name__)
 
@@ -43,10 +44,26 @@ _UPDATE_ALLOWED_FIELDS = {
 }
 
 
+# Sent as null, these are cleared; the rest keep their value.
+_CLEARABLE_FIELDS = {
+    "featured_image_url",
+    "seo_title",
+    "seo_description",
+    "category",
+    "og_title",
+    "og_description",
+    "og_image",
+}
+
+
 def _unique_slug(base_slug: str, db: Session) -> str:
     """Return `base_slug`, or `base_slug-N` for the smallest N that is free."""
     existing = {
-        row[0] for row in db.query(BlogPost.slug).filter(BlogPost.slug.like(f"{base_slug}%")).all()
+        row[0]
+        for row in db.query(BlogPost.slug)
+        .filter(BlogPost.slug.like(f"{base_slug}%"))
+        .execution_options(**{INCLUDE_REMOVED: True})  # a deleted one still holds its slug
+        .all()
     }
     if base_slug not in existing:
         return base_slug
@@ -100,11 +117,23 @@ def _serialise_ad_placement(value: AdPlacement | str) -> str:
     return value.value if isinstance(value, AdPlacement) else value
 
 
+def _fill_in_blanks(post: BlogPost) -> None:
+    """What search results and shared links show when the author left it empty, as on creation."""
+    post.seo_title = post.seo_title or post.title[:MAX_SEO_TITLE_LEN]
+    post.og_title = post.og_title or post.title[:MAX_SEO_TITLE_LEN]
+    post.seo_description = post.seo_description or auto_seo_description(post.content_html)
+    post.og_description = post.og_description or auto_seo_description(post.content_html)
+    post.og_image = post.og_image or post.featured_image_url
+
+
 def update_blog_post(post: BlogPost, body: BlogUpdateRequest, db: Session) -> BlogPost:
     """Apply a partial update to a blog post."""
     updates = body.model_dump(exclude_unset=True)
+    was_draft = post.is_draft
     for key, value in updates.items():
-        if key not in _UPDATE_ALLOWED_FIELDS or value is None:
+        if key not in _UPDATE_ALLOWED_FIELDS:
+            continue
+        if value is None and key not in _CLEARABLE_FIELDS:
             continue
         if key == "ad_placement":
             value = _serialise_ad_placement(value)
@@ -117,6 +146,12 @@ def update_blog_post(post: BlogPost, body: BlogUpdateRequest, db: Session) -> Bl
         post.reading_time_minutes = estimate_reading_time(post.content_text)
         if "seo_description" not in updates:
             post.seo_description = auto_seo_description(post.content_html)
+    _fill_in_blanks(post)
+
+    if post.is_draft != was_draft:
+        post.is_published = not post.is_draft
+        if post.is_published:
+            post.published_at = int(time.time())
 
     if not post.monetized:
         post.ad_placement = AdPlacement.NONE.value
@@ -139,6 +174,13 @@ def publish_blog_post(post: BlogPost, db: Session) -> BlogPost:
     db.refresh(post)
     logger.info("Blog post published id=%s", post.id)
     return post
+
+
+def delete_blog_post(post: BlogPost, db: Session) -> None:
+    """Hide it everywhere at once; it is erased later (app/posts/purge.py)."""
+    post.deleted_at = int(time.time())  # type: ignore[assignment]
+    db.commit()
+    logger.info("Blog post deleted id=%s", post.id)
 
 
 def get_blog_post_by_slug(slug: str, db: Session) -> BlogPost | None:

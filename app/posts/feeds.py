@@ -3,7 +3,7 @@
 import time
 from dataclasses import dataclass
 
-from sqlalchemy import func
+from sqlalchemy import and_, case, func
 from sqlalchemy.orm import Query, Session, joinedload
 
 from app.auth.models import User
@@ -33,6 +33,10 @@ from .tailoring import Tailoring, boost, diversify, filter_posts, reader_setting
 # Recency multiplier used when translating a unix-timestamp column into a
 # score contribution comparable to engagement counts.
 _RECENCY_TIMESTAMP_DIVISOR = 100_000.0
+
+# How long your own post stays at the top of your feed, where you look for it
+# after posting. Then it ranks like any other.
+OWN_POST_ON_TOP_SECONDS = 3600
 
 
 @dataclass(frozen=True)
@@ -189,17 +193,47 @@ def _algo_score_query(
         .options(joinedload(PostModel.user), joinedload(PostModel.parent_post))
         .filter(PostModel.is_reply == False)  # noqa: E712
     ).order_by(
-        _slop_key(flags.c.flags, settings).asc(), score.desc(), PostModel.unix_timestamp.desc()
+        *_own_new_posts_first(viewer),
+        _slop_key(flags.c.flags, settings).asc(),
+        score.desc(),
+        PostModel.unix_timestamp.desc(),
     )
 
 
-def _chronological_query(db: Session, settings: dict) -> Query[PostModel]:
+def _own_new_since() -> int:
+    return int(time.time()) - OWN_POST_ON_TOP_SECONDS
+
+
+def _own_new_posts_first(viewer: User | None) -> list:
+    """Sort keys that put the viewer's own new posts on top, newest first (none signed out)."""
+    if viewer is None:
+        return []
+    own_new = and_(PostModel.user_id == viewer.id, PostModel.unix_timestamp >= _own_new_since())
+    return [case((own_new, PostModel.unix_timestamp), else_=0).desc()]
+
+
+def _count_own_new(posts: list[PostModel], viewer: User | None) -> int:
+    """How many posts at the start of a page are there for being the viewer's own and new."""
+    since = _own_new_since()
+    count = 0
+    for post in posts:
+        if viewer is None or post.user_id != viewer.id or (post.unix_timestamp or 0) < since:
+            break
+        count += 1
+    return count
+
+
+def _chronological_query(db: Session, settings: dict, viewer: User | None) -> Query[PostModel]:
     """Engagement ranking off: newest first, with slop still placed per the reader's choice."""
     flags = counted_flags(db)
     return (
         _base_feed_query(db)
         .outerjoin(flags, PostModel.id == flags.c.post_id)
-        .order_by(_slop_key(flags.c.flags, settings).asc(), PostModel.unix_timestamp.desc())
+        .order_by(
+            *_own_new_posts_first(viewer),
+            _slop_key(flags.c.flags, settings).asc(),
+            PostModel.unix_timestamp.desc(),
+        )
     )
 
 
@@ -227,7 +261,7 @@ def algo_ranked_query(db: Session, viewer: User | None) -> Query[PostModel]:
     settings = reader_settings(viewer)
     if settings.get("engagement_enabled", True):
         return _algo_score_query(db, AlgoWeights.from_settings(settings), settings, viewer)
-    return _chronological_query(db, settings)
+    return _chronological_query(db, settings, viewer)
 
 
 def get_algo_posts_formatted(
@@ -240,7 +274,9 @@ def get_algo_posts_formatted(
     filtered = visible_to(algo_ranked_query(db, current_user), current_user, db)
     posts, has_more = paginate(filtered, offset, limit)
     diversity = Tailoring.from_settings(reader_settings(current_user)).diversity
-    return build_post_responses(diversify(posts, diversity, db), current_user, db), has_more
+    own_new = _count_own_new(posts, current_user)
+    ordered = posts[:own_new] + diversify(posts[own_new:], diversity, db)
+    return build_post_responses(ordered, current_user, db), has_more
 
 
 def get_trending_posts_formatted(

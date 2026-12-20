@@ -73,7 +73,8 @@ def test_signing_out_everywhere_signs_out_the_other_browser(
     page.get_by_role("button", name="Sign out everywhere").click()
     page.get_by_role("button", name="Confirm sign out").click()
     expect(page).to_have_url(re.compile("/login"))
-    other.goto("/settings/account")
+    # Not goto(): the app can send it to the login page before that page has loaded.
+    other.evaluate("window.location.assign('/settings/account')")
     expect(other).to_have_url(re.compile("/login"))
     other.context.close()
 
