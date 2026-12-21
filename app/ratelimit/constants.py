@@ -43,7 +43,11 @@ WRITE = Policy("write", limit=60, window_seconds=MINUTE, per_user=True)
 COMMUNITY_NOTE = Policy("community-note", limit=20, window_seconds=24 * HOUR, per_user=True)
 
 # (method, route template) -> policy; any other write gets WRITE, reads none.
+# Browsers send these by themselves; a page full of violations sends many.
+CSP_REPORT = Policy("csp-report", limit=120, window_seconds=MINUTE, per_user=False)
+
 ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
+    ("POST", "/security/csp-report"): CSP_REPORT,
     ("POST", "/auth/login"): LOGIN,
     ("POST", "/auth/login/code"): LOGIN,
     ("POST", "/auth/two-step/start"): ACCOUNT_CHANGE,

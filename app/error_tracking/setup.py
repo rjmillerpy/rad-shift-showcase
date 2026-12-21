@@ -11,6 +11,7 @@ variables (they hold the raw headers).
 """
 
 import logging
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import sentry_sdk
 import structlog
@@ -47,6 +48,43 @@ def traces_sample_rate(value: str | None) -> float:
     if not 0.0 <= rate <= 1.0:
         raise ErrorTrackingConfigError(f"traces sample rate must be from 0 to 1, not {rate}")
     return rate
+
+
+# What the events say instead of this machine's hostname (which can carry a
+# person's name) and instead of query values (email links carry one-time
+# tokens: /auth/verify?token=..., reset-password).
+SERVER_NAME = "radshift-backend"
+REMOVED = "[removed]"
+
+
+def _without_query_values(url_or_query: str) -> str:
+    """Keep the parameter names (useful for debugging), drop every value."""
+    if "?" in url_or_query or "://" in url_or_query:
+        parts = urlsplit(url_or_query)
+        return urlunsplit(parts._replace(query=_without_query_values(parts.query), fragment=""))
+    pairs = parse_qsl(url_or_query, keep_blank_values=True)
+    return urlencode([(name, REMOVED) for name, _ in pairs], safe="[]")
+
+
+def _scrub(event: Event) -> Event:
+    request = event.get("request") or {}
+    if request.get("query_string"):
+        request["query_string"] = _without_query_values(str(request["query_string"]))
+    if request.get("url"):
+        request["url"] = _without_query_values(str(request["url"]))
+    crumbs = event.get("breadcrumbs")
+    for crumb in crumbs.get("values", []) if isinstance(crumbs, dict) else []:
+        data = crumb.get("data") or {}
+        if isinstance(data.get("url"), str):
+            data["url"] = _without_query_values(data["url"])
+        if data.get("http.query"):
+            data["http.query"] = _without_query_values(str(data["http.query"]))
+    event["server_name"] = SERVER_NAME
+    return event
+
+
+def _before_send(event: Event, hint: Hint) -> Event:
+    return _scrub(_tag_request_and_trace(event, hint))
 
 
 def _tag_request_and_trace(event: Event, hint: Hint) -> Event:
@@ -87,7 +125,8 @@ def configure_error_tracking(
         # raw ASGI headers (Authorization tokens, cookies, client IPs) and
         # are sent unfiltered, so they stay off.
         include_local_variables=False,
-        before_send=_tag_request_and_trace,
+        before_send=_before_send,
+        server_name=SERVER_NAME,
         transport=transport,
     )
     logger.info("Error tracking on", extra={"environment": environment or DEFAULT_ENVIRONMENT})

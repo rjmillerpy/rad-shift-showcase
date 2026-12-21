@@ -1,0 +1,11 @@
+[Unit]
+Description=RadShift: check the live site, its containers, backups and disk
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/radshift/ops.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I %h/.local/share/radshift/uptime.py
+# A failing check is reported by alert, not by systemd marking the unit failed.
+SuccessExitStatus=1

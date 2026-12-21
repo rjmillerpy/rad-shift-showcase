@@ -1,0 +1,11 @@
+[Unit]
+Description=RadShift: back up the database, copy it off-machine, prune old copies
+After=docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/radshift/backup.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/python3 -I %h/.local/share/radshift/backup.py backup
+Nice=10
+IOSchedulingClass=idle

@@ -194,9 +194,14 @@ _MONITORING_JS_TEMPLATE = """
   }}
 
   // -- Intercept service worker registration --
-  if (navigator.serviceWorker) {{
-    var _origRegister = navigator.serviceWorker.register;
-    navigator.serviceWorker.register = function(url) {{
+  // In a frame without allow-same-origin (how the sandbox runs) even reading
+  // navigator.serviceWorker throws; registration is impossible there anyway,
+  // and the throw would stop every monitor below from installing.
+  var _sw = null;
+  try {{ _sw = navigator.serviceWorker; }} catch (e) {{ _sw = null; }}
+  if (_sw) {{
+    var _origRegister = _sw.register;
+    _sw.register = function(url) {{
       _swCount++;
       _log.push({{
         type: "service_worker",

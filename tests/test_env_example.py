@@ -24,6 +24,11 @@ ENV_READERS = {
 # another environment, so they don't go in the backend's .env.example.
 NOT_BACKEND_ENVIRONMENT = {
     ROOT / "scripts" / "deploy.py",  # the CD runner's (RADSHIFT_ENV_FILE, GITHUB_STEP_SUMMARY)
+    # Host timers' (deploy/backup/README.md, Settings): read from
+    # ~/.config/radshift/*.env on the machine that runs the site.
+    ROOT / "scripts" / "backup.py",
+    ROOT / "scripts" / "uptime.py",
+    ROOT / "scripts" / "ops_alert.py",
 }
 
 

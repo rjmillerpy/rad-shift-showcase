@@ -50,6 +50,8 @@ from .ratelimit.deps import enforce_rate_limits
 from .realtime.hub import hub
 from .realtime.listener import listener
 from .realtime.views import realtime_router
+from .security.headers import SecurityHeadersMiddleware
+from .security.views import security_router
 from .stories.views import stories_router
 from .tracing import setup as tracing
 from .tracing.constants import OTLP_ENDPOINT_ENV_VAR, SERVICE_NAME_ENV_VAR
@@ -78,6 +80,7 @@ DEFAULT_AUTH_ERROR_DETAIL = "Invalid or expired token"
 _ROUTERS: list[tuple] = [
     (auth_router, "/auth"),
     (integrity_router, "/integrity"),
+    (security_router, "/security"),
     (profile_router, "/profile"),
     (posts_router, "/posts"),
     (follow_router, "/follow"),
@@ -167,6 +170,8 @@ def create_app() -> FastAPI:
     app.add_middleware(AnalyticsContextMiddleware)
     # Outside the metrics middleware, so its id is bound before anything
     # else logs; inside CORS, so even its 500s carry the CORS headers.
+    # Security headers on every response, errors included (app/security/headers.py).
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestLogMiddleware)
     # Added last, so it is outermost: every response, including an error
     # raised by any other middleware, carries the CORS headers. Inside

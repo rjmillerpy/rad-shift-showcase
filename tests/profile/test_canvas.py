@@ -124,3 +124,11 @@ def test_served_policy_adds_framing_and_the_sandbox():
     assert "frame-ancestors " in policy
     assert policy.endswith(f"sandbox {SANDBOX_FLAGS}")
     assert "allow-same-origin" not in SANDBOX_FLAGS
+
+
+def test_the_height_reporter_hash_is_the_one_the_frontend_allows():
+    """rad-shift-frontend src/lib/csp.ts CANVAS_REPORTER_HASH allows this exact
+    script in the canvas editor's preview; change both together."""
+    from app.profile.canvas import _REPORTER_HASH
+
+    assert _REPORTER_HASH == "LwZqgi78WgfuY6IKjiX/E0Y2rnzcMIkRBTkkLuEC2qM="

@@ -96,4 +96,4 @@ EXPOSE 5000
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
 # One worker on purpose: each worker would start its own generator scheduler.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5000"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5000", "--no-server-header"]

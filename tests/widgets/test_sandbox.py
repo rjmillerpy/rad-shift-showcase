@@ -245,3 +245,16 @@ class TestAnalyzeTelemetryRiskLevels:
         events = [{"type": "xhr", "url": "https://api.example.com/data"}]
         result = analyze_telemetry(events)
         assert result["total_requests"] == 1
+
+
+def test_reading_service_workers_cannot_stop_the_monitor():
+    """In a frame without allow-same-origin, reading navigator.serviceWorker
+    throws; the monitor must survive it and install its later hooks."""
+    from app.widgets.sandbox import wrap_in_quarantine
+
+    page = wrap_in_quarantine("<p>hi</p>", widget_id=1)
+    guarded = page.index("try { _sw = navigator.serviceWorker; }")
+    code = [line for line in page.splitlines() if not line.strip().startswith("//")]
+    reads = [line for line in code if "navigator.serviceWorker" in line]
+    assert reads == ["  try { _sw = navigator.serviceWorker; } catch (e) { _sw = null; }"]
+    assert page.index("window.setInterval = function") > guarded

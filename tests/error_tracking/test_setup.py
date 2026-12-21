@@ -111,6 +111,19 @@ class TestUnhandledExceptions:
             assert value not in str(event)
         assert "user" not in event or "ip_address" not in event["user"]
 
+    def test_carry_no_secrets_from_the_address(self, client):
+        """Email links carry one-time tokens in the query string (verify,
+        reset password): an error on such a request must not send them."""
+        client.get("/boom?token=one-time-secret&next=/settings")
+        (event,) = _flush()
+        assert "one-time-secret" not in str(event)
+        assert event["request"]["query_string"] == "token=[removed]&next=[removed]"
+
+    def test_do_not_name_this_machine(self, client):
+        client.get("/boom")
+        (event,) = _flush()
+        assert event["server_name"] == "radshift-backend"
+
 
 class TestTraceCorrelation:
     def test_an_event_inside_a_trace_is_tagged_with_its_trace_id(self, sentry):

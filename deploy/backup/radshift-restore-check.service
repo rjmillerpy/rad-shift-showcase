@@ -1,0 +1,11 @@
+[Unit]
+Description=RadShift: restore the newest backup into a throwaway database and compare it
+After=docker.service radshift-backup.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=-%h/.config/radshift/backup.env
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+# From the off-machine copy when there is one (a real recovery), else the local one.
+ExecStart=/bin/sh -c 'if [ -n "$RADSHIFT_BACKUP_BUCKET" ]; then exec /usr/bin/python3 -I %h/.local/share/radshift/backup.py restore-check --from-s3; else exec /usr/bin/python3 -I %h/.local/share/radshift/backup.py restore-check; fi'
+Nice=10

@@ -176,6 +176,13 @@ def render_csp() -> str:
     return f"frame-ancestors {ancestors}; form-action 'none'; base-uri 'none'"
 
 
+def _framable() -> dict[str, str]:
+    """Every widget page RadShift frames (render, sandbox, their not-found
+    pages) carries its own policy, so the API's frame-ancestors 'none'
+    (app/security/headers.py) never applies to it."""
+    return {"Content-Security-Policy": render_csp()}
+
+
 def with_sdk(html: str) -> str:
     """Load the SDK first thing in the widget's document, before its own scripts."""
     head = html.find("<head>")
@@ -442,11 +449,11 @@ def get_sandbox_render(
 
     widget_data = get_widget(widget_id, db)
     if not widget_data:
-        return HTMLResponse("<p>Widget not found</p>", status_code=404)
+        return HTMLResponse("<p>Widget not found</p>", status_code=404, headers=_framable())
     html = widget_data.get("html_output") or widget_data.get("code", "")
     kill_after_ms = time_limit * 1000 if time_limit else None
     quarantined = wrap_in_quarantine(html, widget_id, kill_after_ms)
-    return HTMLResponse(quarantined)
+    return HTMLResponse(quarantined, headers=_framable())
 
 
 @widget_router.post("/{widget_id}/sandbox/telemetry")
@@ -509,7 +516,7 @@ def delete_widget_view(
 def render_widget(widget_id: int, db: Session = Depends(get_db)) -> HTMLResponse:
     widget = get_widget(widget_id, db)
     if not widget or widget["status"] != "approved":
-        return HTMLResponse("<p>Widget not available</p>", status_code=404)
+        return HTMLResponse("<p>Widget not available</p>", status_code=404, headers=_framable())
     # Use pre-compiled html_output when available; otherwise compile on the fly
     html = widget.get("html_output")
     if not html:
@@ -528,7 +535,7 @@ def render_widget(widget_id: int, db: Session = Depends(get_db)) -> HTMLResponse
                 widget.get("language", "html"),
                 css=widget.get("css"),
             )
-    return HTMLResponse(with_sdk(html), headers={"Content-Security-Policy": render_csp()})
+    return HTMLResponse(with_sdk(html), headers=_framable())
 
 
 # -- Storage (radshift.storage in a widget; app/widgets/storage.py) ----------
