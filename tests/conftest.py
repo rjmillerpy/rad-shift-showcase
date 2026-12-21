@@ -296,6 +296,9 @@ def create_user(db_session):
             email=email or f"{username}@test.com",
             email_verified=True,
             is_admin=is_admin,
+            # Admin tools need two-step sign-in on (User.can_admin); tests of
+            # admins without it clear this (tests/auth/test_two_step.py).
+            two_step_on_at=int(time.time()) if is_admin else None,
         )
         user.set_password(password)
         db_session.add(user)

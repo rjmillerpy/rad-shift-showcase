@@ -6,11 +6,12 @@ from sqlalchemy.orm import Session
 
 from app.account import deletion
 from app.account.export import export_zip
-from app.auth import recovery, sessions
+from app.auth import recovery, sessions, two_step
 from app.auth.constants import SESSION_COOKIE, SESSION_COOKIE_PATH, SESSION_MAX_SECONDS
 from app.auth.models import User
 from app.auth.schema import (
     AccountResponse,
+    BackupCodes,
     ChangeEmailRequest,
     ChangePasswordRequest,
     ConfirmEmailRequest,
@@ -21,6 +22,10 @@ from app.auth.schema import (
     ResetPasswordRequest,
     SessionListResponse,
     SessionResponse,
+    TwoStepChangeRequest,
+    TwoStepCodeRequest,
+    TwoStepSetup,
+    TwoStepStatus,
 )
 from app.common import email as mail
 from app.common.auth_jwt import AuthJWT
@@ -233,6 +238,78 @@ def confirm_email(
     if previous:
         later.add_task(mail.send_email_changed_email, previous, str(user.username))
     return MessageResponse(message="Your email address is changed.")
+
+
+# ── Two-step sign-in ──────────────────────────────────────────────────────
+
+
+def _two_step_refused(err: recovery.AccountError) -> HTTPException:
+    return HTTPException(status_code=429 if str(err) == two_step.TOO_MANY else 400, detail=str(err))
+
+
+@account_router.get("/two-step")
+def two_step_status(
+    user: User = Depends(account_user), db: Session = Depends(get_db)
+) -> TwoStepStatus:
+    return TwoStepStatus(
+        on=two_step.is_on(user),
+        backup_codes_left=two_step.backup_codes_left(user, db),
+        required=bool(user.is_admin),
+    )
+
+
+@account_router.post("/two-step/start")
+def two_step_start(
+    body: PasswordCheck, user: User = Depends(account_user), db: Session = Depends(get_db)
+) -> TwoStepSetup:
+    """A new key for the authenticator app. Nothing changes until a code confirms it."""
+    try:
+        link = two_step.start(user, body.password, db)
+    except recovery.AccountError as err:
+        raise _two_step_refused(err) from err
+    key = link.split("secret=", 1)[1].split("&", 1)[0]
+    return TwoStepSetup(setup_link=link, key=key)
+
+
+@account_router.post("/two-step/confirm")
+def two_step_confirm(
+    body: TwoStepCodeRequest,
+    Authorize: AuthJWT = Depends(),
+    user: User = Depends(account_user),
+    db: Session = Depends(get_db),
+) -> BackupCodes:
+    """Turn it on with the app's first code. Signs out every other device."""
+    try:
+        codes = two_step.confirm(user, body.code, Authorize.get_session_id(), db)
+    except recovery.AccountError as err:
+        raise _two_step_refused(err) from err
+    return BackupCodes(codes=codes)
+
+
+@account_router.post("/two-step/backup-codes")
+def two_step_backup_codes(
+    body: TwoStepChangeRequest, user: User = Depends(account_user), db: Session = Depends(get_db)
+) -> BackupCodes:
+    """Ten new backup codes; the old ones stop working."""
+    try:
+        codes = two_step.replace_backup_codes(user, body.password, body.code, db)
+    except recovery.AccountError as err:
+        raise _two_step_refused(err) from err
+    return BackupCodes(codes=codes)
+
+
+@account_router.post("/two-step/off")
+def two_step_off(
+    body: TwoStepChangeRequest, user: User = Depends(account_user), db: Session = Depends(get_db)
+) -> MessageResponse:
+    try:
+        two_step.turn_off(user, body.password, body.code, db)
+    except recovery.AccountError as err:
+        raise _two_step_refused(err) from err
+    message = "Two-step sign-in is off."
+    if user.is_admin:
+        message += " Admin tools need it, so they're closed until you turn it on again."
+    return MessageResponse(message=message)
 
 
 # ── Leaving ───────────────────────────────────────────────────────────────

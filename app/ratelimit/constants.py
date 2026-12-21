@@ -45,6 +45,11 @@ COMMUNITY_NOTE = Policy("community-note", limit=20, window_seconds=24 * HOUR, pe
 # (method, route template) -> policy; any other write gets WRITE, reads none.
 ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
     ("POST", "/auth/login"): LOGIN,
+    ("POST", "/auth/login/code"): LOGIN,
+    ("POST", "/auth/two-step/start"): ACCOUNT_CHANGE,
+    ("POST", "/auth/two-step/confirm"): ACCOUNT_CHANGE,
+    ("POST", "/auth/two-step/backup-codes"): ACCOUNT_CHANGE,
+    ("POST", "/auth/two-step/off"): ACCOUNT_CHANGE,
     ("POST", "/auth/promote-admin"): PROMOTE_ADMIN,
     ("POST", "/auth/signup"): SIGNUP,
     ("POST", "/auth/refresh"): REFRESH,

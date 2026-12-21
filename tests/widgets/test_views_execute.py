@@ -16,7 +16,10 @@ def execution_enabled(monkeypatch):
 
 
 def _promote(db_session, username):
-    db_session.query(User).filter(User.username == username).update({"is_admin": True})
+    # Admin tools need two-step sign-in on (User.can_admin).
+    db_session.query(User).filter(User.username == username).update(
+        {"is_admin": True, "two_step_on_at": 1}
+    )
     db_session.commit()
 
 

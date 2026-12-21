@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.common.deps import require_admin
 from app.widgets.compiler import compile_to_html
 from app.widgets.constants import WIDGET_REPORTS_FOR_REVIEW, WIDGET_REVIEWS_SHOWN
 from app.widgets.models import (
@@ -336,8 +337,7 @@ def submit_for_review(user: User, widget_id: int, db: Session) -> dict:
 
 def review_widget(admin: User, widget_id: int, action: str, notes: str | None, db: Session) -> dict:
     """Admin approve/reject/suspend a widget."""
-    if not admin.is_admin:
-        raise HTTPException(status_code=403, detail="Admin access required")
+    require_admin(admin)
     widget = db.query(Widget).filter(Widget.id == widget_id).first()
     if not widget:
         raise HTTPException(status_code=404, detail="Widget not found")

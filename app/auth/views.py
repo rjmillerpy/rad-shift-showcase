@@ -4,8 +4,17 @@ from fastapi import APIRouter, Cookie, Depends, HTTPException, Query, Request, R
 from sqlalchemy.orm import Session
 
 from app.account.deletion import cancel_deletion
+from app.auth import two_step
 from app.auth.account_views import account_router, set_session_cookie
-from app.auth.schema import AuthData, LoginResponse, PromoteAdminRequest, SignupData
+from app.auth.models import User
+from app.auth.recovery import AccountError
+from app.auth.schema import (
+    AuthData,
+    LoginResponse,
+    PromoteAdminRequest,
+    SecondStepRequest,
+    SignupData,
+)
 from app.auth.service import (
     PromotionResult,
     authenticate_user,
@@ -26,6 +35,10 @@ _PROMOTION_ERRORS: dict[PromotionResult, tuple[int, str]] = {
     PromotionResult.NOT_CONFIGURED: (503, "Admin promotion not configured"),
     PromotionResult.WRONG_SECRET: (403, "Invalid admin secret"),
     PromotionResult.USER_NOT_FOUND: (404, "User not found"),
+    PromotionResult.CLOSED: (
+        403,
+        "There's an admin already: the admin secret only makes the first one",
+    ),
 }
 
 
@@ -51,6 +64,44 @@ def login(
     user = authenticate_user(data, db)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    if two_step.is_on(user):
+        # No session yet: the password only earns the chance to give a code.
+        return LoginResponse(
+            access_token="",  # nosec B106 - no token yet: the code step comes first
+            email_verified=user.email_verified,
+            second_step_pass=two_step.issue_pass(user),
+        )
+    return _sign_in(user, request, response, Authorize, rs_session, db)
+
+
+@auth_router.post("/login/code")
+def login_code(
+    body: SecondStepRequest,
+    request: Request,
+    response: Response,
+    Authorize: AuthJWT = Depends(),
+    rs_session: str | None = Cookie(default=None),
+    db: Session = Depends(get_db),
+) -> LoginResponse:
+    """The second step: the pass from /auth/login and a code from the app, or a backup code."""
+    try:
+        user = two_step.user_for_pass(body.second_step_pass, db)
+        if not two_step.verify(user, body.code, db):
+            raise AccountError(two_step.WRONG_CODE)
+    except AccountError as err:
+        status = 429 if str(err) == two_step.TOO_MANY else 400
+        raise HTTPException(status_code=status, detail=str(err)) from err
+    return _sign_in(user, request, response, Authorize, rs_session, db)
+
+
+def _sign_in(
+    user: User,
+    request: Request,
+    response: Response,
+    Authorize: AuthJWT,
+    rs_session: str | None,
+    db: Session,
+) -> LoginResponse:
     end_session_of(rs_session, db)  # this browser's last sign-in, replaced by the new one
     session, secret = start_session(user, request.headers.get("user-agent"), db)
     set_session_cookie(response, secret)

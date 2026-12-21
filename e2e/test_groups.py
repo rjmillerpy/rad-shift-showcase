@@ -38,7 +38,13 @@ def _start_chat(page: Page, invite: str) -> str:
 def _make_moderator(username: str) -> None:
     conn = psycopg2.connect(DB_DSN)
     with conn, conn.cursor() as cur:
-        cur.execute("UPDATE users SET is_admin = true WHERE username = %s", (username,))
+        # Admin tools need two-step sign-in on; this one never signs in again,
+        # so marking it on is enough (e2e/test_two_step.py tests the real thing).
+        cur.execute(
+            "UPDATE users SET is_admin = true,"
+            " two_step_on_at = extract(epoch from now())::int WHERE username = %s",
+            (username,),
+        )
         assert cur.rowcount == 1
     conn.close()
 

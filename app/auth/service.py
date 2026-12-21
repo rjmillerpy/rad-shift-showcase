@@ -187,6 +187,8 @@ class PromotionResult(enum.Enum):
     NOT_CONFIGURED = "not_configured"
     WRONG_SECRET = "wrong_secret"  # nosec B105 - an outcome label, not a secret
     USER_NOT_FOUND = "user_not_found"
+    # The shared secret only makes the first admin; then it's retired.
+    CLOSED = "closed"
 
 
 def promote_to_admin(username: str | None, supplied_secret: str, db: Session) -> PromotionResult:
@@ -200,6 +202,8 @@ def promote_to_admin(username: str | None, supplied_secret: str, db: Session) ->
     expected = os.getenv(ADMIN_SECRET_ENV_VAR)
     if not expected:
         return PromotionResult.NOT_CONFIGURED
+    if db.query(User).filter(User.is_admin.is_(True)).first() is not None:
+        return PromotionResult.CLOSED
     if not hmac.compare_digest(supplied_secret.encode("utf-8"), expected.encode("utf-8")):
         logger.warning("Rejected admin promotion attempt by user %r: wrong secret", username)
         return PromotionResult.WRONG_SECRET

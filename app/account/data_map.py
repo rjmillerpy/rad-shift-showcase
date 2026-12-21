@@ -47,6 +47,9 @@ class Place:
 SECRET_COLUMNS = frozenset(
     {
         "password_hash",
+        "two_step_secret",
+        "two_step_last_step",
+        "code_hash",
         "verification_token",
         "verification_token_expires",
         "token_hash",
@@ -94,6 +97,7 @@ PLACES: tuple[Place, ...] = (
     Place("notifications", "actor_id", _E, "notifications about what they did", export=False),
     # Signing in.
     Place("user_sessions", "user_id", _E, "where they're signed in"),
+    Place("two_step_backup_codes", "user_id", _E, "backup codes for two-step sign-in"),
     Place("account_links", "user_id", _E, "pending email changes and reset links"),
     # Private messages: their keys go, so what's left couldn't be read anyway,
     # and the whole conversation goes with them.

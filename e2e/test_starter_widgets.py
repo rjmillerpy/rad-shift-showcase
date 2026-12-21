@@ -57,9 +57,16 @@ def test_the_state_store_survives_a_reload(
     page.goto(f"/widgets/{widget_id}")
     widget = page.frame_locator(f"iframe[title='{title}']")
     expect(widget.locator("body")).to_have_attribute("data-ready", "yes")
-    widget.get_by_role("button", name="+1").click()
+    # "saved" already shows after the first save, so wait for the second one
+    # itself: reloading while it's in flight would restore 1.
     widget.get_by_role("button", name="+1").click()
     expect(widget.locator("#status")).to_have_text("saved")
+    with page.expect_response(
+        lambda r: r.request.method == "PUT" and f"/widgets/{widget_id}/storage/" in r.url
+    ) as second_save:
+        widget.get_by_role("button", name="+1").click()
+    assert second_save.value.ok
+    expect(widget.locator("#count")).to_have_text("2")
 
     page.reload()
     widget = page.frame_locator(f"iframe[title='{title}']")

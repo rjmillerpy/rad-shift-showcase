@@ -397,8 +397,7 @@ def pending_widgets(
     Authorize: AuthJWT = Depends(), db: Session = Depends(get_db)
 ) -> WidgetPageResponse:
     user = _require_user(Authorize, db)
-    if not user.is_admin:
-        raise HTTPException(status_code=403, detail="Admin access required")
+    require_admin(user)
     widgets, has_more = list_widgets(db, status="submitted")
     return WidgetPageResponse.model_validate({"widgets": widgets, "has_more": has_more})
 

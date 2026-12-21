@@ -60,7 +60,12 @@ def verified_user(user: User = Depends(required_user)) -> User:
     return user
 
 
+ADMIN_NEEDS_TWO_STEP = "Turn on two-step sign-in in your account settings to use admin tools."
+
+
 def require_admin(user: User) -> None:
-    """Raise 403 if the user is not an admin."""
+    """Raise 403 unless the user is an admin with two-step sign-in on."""
     if not user.is_admin:
         raise HTTPException(status_code=403, detail="Admin access required")
+    if not user.can_admin:
+        raise HTTPException(status_code=403, detail=ADMIN_NEEDS_TWO_STEP)

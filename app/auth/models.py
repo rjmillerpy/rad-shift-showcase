@@ -73,6 +73,12 @@ class User(Base):
     # empties this row; it stays so moderation records still point somewhere.
     deletion_requested_at = Column(Integer, nullable=True, index=True)
     deleted_at = Column(Integer, nullable=True)
+    # Two-step sign-in (app/auth/two_step.py): the authenticator key, encrypted;
+    # when it was turned on (None: off, or set up but not yet confirmed); and
+    # the last code step used, so no code works twice.
+    two_step_secret: Mapped[str | None] = mapped_column(String(200))
+    two_step_on_at: Mapped[int | None] = mapped_column(Integer)
+    two_step_last_step: Mapped[int | None] = mapped_column(Integer)
 
     posts = relationship("PostModel", back_populates="user", cascade="all, delete-orphan")
     followed = relationship(
@@ -90,6 +96,11 @@ class User(Base):
         return bool(
             self.is_banned or self.deletion_requested_at is not None or self.deleted_at is not None
         )
+
+    @property
+    def can_admin(self) -> bool:
+        """Admin powers need two-step sign-in on (app/auth/two_step.py)."""
+        return bool(self.is_admin) and self.two_step_on_at is not None
 
     @property
     def is_leaving(self) -> bool:
@@ -123,6 +134,19 @@ class User(Base):
             password.encode("utf-8")[:MAX_PASSWORD_BYTES],
             self.password_hash.encode("utf-8"),
         )
+
+
+class TwoStepBackupCode(Base):
+    """A one-time code for signing in without the authenticator app. Only its hash is kept."""
+
+    __tablename__ = "two_step_backup_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    code_hash: Mapped[str] = mapped_column(String(64))
+    used_at: Mapped[int | None] = mapped_column(Integer)
 
 
 class UserSession(Base):
