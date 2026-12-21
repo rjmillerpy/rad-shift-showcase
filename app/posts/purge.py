@@ -16,7 +16,7 @@ from app.blog.models import BlogPost, BlogView
 from app.common.hidden_rows import INCLUDE_REMOVED
 from app.common.s3 import delete_public_object
 
-from .models import PostLaugh, PostLike, PostModel, PostSave, PostShare, Repost, Slop
+from .models import PostLaugh, PostLike, PostModel, PostSave, PostSeen, PostShare, Repost, Slop
 
 KEEP_SECONDS = 30 * 24 * 60 * 60
 BATCH = 200
@@ -30,6 +30,7 @@ _GO_WITH_THE_POST: tuple[Any, ...] = (
     PostSave.post_id,
     PostLaugh.post_id,
     Slop.post_id,
+    PostSeen.post_id,
 )
 
 

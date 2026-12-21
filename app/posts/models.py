@@ -110,6 +110,22 @@ class PostLike(Base):
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="user_post_like_uc"),)
 
 
+class PostSeen(Base):
+    """A post shown to a person in their home feed (app/posts/candidates.py).
+
+    Old popular posts come back into the home feed only for people who haven't
+    seen them. Rows are forgotten after SEEN_KEEP_SECONDS.
+    """
+
+    __tablename__ = "post_seen"
+
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    post_id = Column(
+        Integer, ForeignKey("posts.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    seen_at = Column(Integer, nullable=False, default=_now, index=True)
+
+
 class Repost(Base):
     __tablename__ = "reposts"
     id = Column(Integer, primary_key=True, index=True)

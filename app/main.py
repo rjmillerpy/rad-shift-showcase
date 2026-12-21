@@ -44,6 +44,7 @@ from .metrics.views import metrics_router
 from .moderation.views import moderation_router
 from .notifications.views import notifications_router
 from .plugins import edition
+from .posts.candidates import forget_old_seen
 from .posts.views import posts_router
 from .profile.views import profile_router
 from .ratelimit.deps import enforce_rate_limits
@@ -63,7 +64,7 @@ from .widgets.views import widget_router
 logger = logging.getLogger(__name__)
 
 # Hourly: erase what people deleted (posts, blogs, accounts), once its waiting time is over.
-janitor = Janitor(tidy, detect_coordination)
+janitor = Janitor(tidy, detect_coordination, forget_old_seen)
 
 # One per process (None when tracing is off): spans are batched, and the
 # lifespan flushes the last batch on shutdown.

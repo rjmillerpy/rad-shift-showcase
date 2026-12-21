@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.common.schema import FrozenModel
 
+from .candidates import MAX_SEEN_AT_ONCE
 from .constants import MAX_DUNKS_AT_ONCE, MAX_POST_TEXT_CHARS, MAX_REPORT_REASON_LENGTH
 from .models import MAX_TOPIC_LENGTH
 
@@ -262,6 +263,14 @@ class DunksSeenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     keys: list[DunkKey] = Field(max_length=MAX_DUNKS_AT_ONCE)
+
+
+class SeenRequest(BaseModel):
+    """Posts that appeared on the reader's screen in the home feed."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    post_ids: list[int] = Field(max_length=MAX_SEEN_AT_ONCE)
 
 
 class DunkModeSetting(BaseModel):

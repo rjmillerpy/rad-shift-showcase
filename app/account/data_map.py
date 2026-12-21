@@ -80,6 +80,12 @@ PLACES: tuple[Place, ...] = (
     Place("post_shares", "user_id", _E, "shares"),
     Place("reposts", "user_id", _E, "reposts"),
     Place("slop", "user_id", _E, "slop flags"),
+    Place(
+        "post_seen",
+        "user_id",
+        _E,
+        "posts shown in their home feed, so old popular ones aren't repeated",
+    ),
     Place("community_note_ratings", "rater_id", _E, "ratings of notes"),
     Place("blog_views", "user_id", _E, "blog posts they read"),
     Place("story_views", "viewer_id", _E, "stories they watched"),

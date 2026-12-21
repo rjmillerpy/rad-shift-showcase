@@ -24,10 +24,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.auth.models import User
-from app.common.utils import paginate
 from app.profile.constants import DEFAULT_BUBBLE_SETTINGS
 
-from .feeds import algo_ranked_query, visible_to
+from .feeds import algo_ranked_query, paginate_ranked, visible_to
 from .models import PostModel, PostTopic
 from .schema import PostResponse
 from .serializer import build_post_responses
@@ -96,7 +95,7 @@ def get_branch_posts_formatted(
     if not branches:
         return [], [], False
     on_branches = algo_ranked_query(db, viewer).filter(PostModel.id.in_(branch_post_ids(branches)))
-    posts, has_more = paginate(visible_to(on_branches, viewer, db), offset, limit)
+    posts, has_more = paginate_ranked(visible_to(on_branches, viewer, db), offset, limit)
     return branches, build_post_responses(posts, viewer, db), has_more
 
 

@@ -1,5 +1,17 @@
 import bcrypt as _bcrypt
-from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Integer, String, Table, Text, or_
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Date,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+    Text,
+    or_,
+)
 from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -12,6 +24,8 @@ followers = Table(
     Base.metadata,
     Column("follower_id", Integer, ForeignKey("users.id"), primary_key=True),
     Column("followed_id", Integer, ForeignKey("users.id"), primary_key=True),
+    # The key answers "whom does X follow"; this answers "who follows X" (counts).
+    Index("ix_followers_followed_id", "followed_id"),
 )
 
 
