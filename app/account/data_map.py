@@ -98,6 +98,12 @@ PLACES: tuple[Place, ...] = (
     # Signing in.
     Place("user_sessions", "user_id", _E, "where they're signed in"),
     Place("two_step_backup_codes", "user_id", _E, "backup codes for two-step sign-in"),
+    Place(
+        "coordination_clusters",
+        "reviewed_by",
+        Action.DETACH,
+        "the moderator who reviewed a coordination cluster",
+    ),
     Place("account_links", "user_id", _E, "pending email changes and reset links"),
     # Private messages: their keys go, so what's left couldn't be read anyway,
     # and the whole conversation goes with them.

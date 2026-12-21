@@ -19,6 +19,7 @@ _ALL_PREFIXES = [
     "/notifications",
     "/dm",
     "/groups",
+    "/integrity",
     "/moderation",
     "/avatar",
     "/amble/avatar",

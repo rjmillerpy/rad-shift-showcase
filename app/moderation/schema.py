@@ -50,8 +50,19 @@ class Count(FrozenModel):
     count: int
 
 
+class LogCodeResponse(FrozenModel):
+    """The moderation log's code after record `number` (app/admin/chain.py)."""
+
+    number: int
+    code: str
+
+
 class TransparencyResponse(FrozenModel):
     days: int
+    # The moderation log's size and latest hash (app/admin/chain.py): note
+    # them, and any later rewrite of the history shows.
+    log_entries: int
+    log_head: str
     actions: int
     by_rule: list[Count]
     by_action: list[Count]

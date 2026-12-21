@@ -1,3 +1,4 @@
+import time
 from enum import StrEnum
 
 from sqlalchemy import (
@@ -92,12 +93,19 @@ class PostModel(Base):
     __table_args__ = (Index("ix_posts_feed", "is_draft", "is_reply", "unix_timestamp"),)
 
 
+def _now() -> int:
+    return int(time.time())
+
+
 class PostLike(Base):
     __tablename__ = "post_like"
 
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), index=True)
     post_id = Column(Integer, ForeignKey("posts.id"), index=True)
+
+    # When it happened: coordinated rings react in lockstep (app/integrity).
+    created_at = Column(Integer, nullable=True, default=_now)
 
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="user_post_like_uc"),)
 
@@ -128,6 +136,9 @@ class PostSave(Base):
     user_id = Column(Integer, ForeignKey("users.id"), index=True)
     post_id = Column(Integer, ForeignKey("posts.id"), index=True)
 
+    # When it happened: coordinated rings react in lockstep (app/integrity).
+    created_at = Column(Integer, nullable=True, default=_now)
+
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="unique_user_post_save"),)
 
 
@@ -136,6 +147,9 @@ class PostLaugh(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), index=True)
     post_id = Column(Integer, ForeignKey("posts.id"), index=True)
+
+    # When it happened: coordinated rings react in lockstep (app/integrity).
+    created_at = Column(Integer, nullable=True, default=_now)
 
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="unique_user_post_laugh"),)
 

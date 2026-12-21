@@ -289,7 +289,7 @@ def _make_bot(source_name: str, db: Session) -> User:
     while db.query(User.id).filter(User.username == username).first() is not None:
         n += 1
         username = f"{base}{BOT_SUFFIX}{n}"
-    bot = User(username=username, email=None, email_verified=True)
+    bot = User(username=username, email=None, email_verified=True, is_automated=True)
     # nosemgrep: python.django.security.audit.unvalidated-password.unvalidated-password - 32 random bytes, never shown; not Django
     bot.set_password(secrets.token_urlsafe(32))
     db.add(bot)

@@ -33,6 +33,8 @@ from .generators.views import generator_router
 from .groups.janitor import Janitor
 from .groups.views import groups_router
 from .health.views import health_router
+from .integrity.coordination import detect_hourly as detect_coordination
+from .integrity.views import integrity_router
 from .logs.constants import REQUEST_ID_HEADER
 from .logs.middleware import RequestLogMiddleware
 from .media import worker as media_results
@@ -59,7 +61,7 @@ from .widgets.views import widget_router
 logger = logging.getLogger(__name__)
 
 # Hourly: erase what people deleted (posts, blogs, accounts), once its waiting time is over.
-janitor = Janitor(tidy)
+janitor = Janitor(tidy, detect_coordination)
 
 # One per process (None when tracing is off): spans are batched, and the
 # lifespan flushes the last batch on shutdown.
@@ -75,6 +77,7 @@ DEFAULT_AUTH_ERROR_DETAIL = "Invalid or expired token"
 # The edition (app/plugins.py) adds its own after these.
 _ROUTERS: list[tuple] = [
     (auth_router, "/auth"),
+    (integrity_router, "/integrity"),
     (profile_router, "/profile"),
     (posts_router, "/posts"),
     (follow_router, "/follow"),

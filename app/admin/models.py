@@ -47,6 +47,9 @@ class AdminAction(Base):
     rule = Column(String(20), nullable=True)
     action_metadata = Column(JSON, nullable=True)
     unix_timestamp = Column(Integer, nullable=False)
+    # A hash chain over the log (app/admin/chain.py), set on insert.
+    prev_hash: Mapped[str | None] = mapped_column(String(64))
+    entry_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
 
 
 class Report(Base):
@@ -102,3 +105,7 @@ class CustomGraph(Base):
     group_by = Column(String(100), nullable=True)  # optional grouping
     time_range = Column(String(20), default="7d", nullable=False)  # 1d, 7d, 30d, 90d, all
     created_at = Column(Integer, nullable=False)
+
+
+# Registers the hash chain's insert hook wherever the models are used.
+from app.admin import chain as _chain  # noqa: E402, F401

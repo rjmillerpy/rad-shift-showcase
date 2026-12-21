@@ -5,6 +5,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.admin import chain
 from app.auth.models import User
 from app.auth.sessions import require_token
 from app.common.auth_jwt import AuthJWT
@@ -14,7 +15,13 @@ from app.common.utils import get_user
 
 from .decisions import appeal, my_decisions
 from .rules import PRINCIPLE, SITE_RULES
-from .schema import AppealIn, SiteRulesResponse, StandingResponse, TransparencyResponse
+from .schema import (
+    AppealIn,
+    LogCodeResponse,
+    SiteRulesResponse,
+    StandingResponse,
+    TransparencyResponse,
+)
 from .transparency import report
 
 moderation_router = APIRouter()
@@ -39,6 +46,15 @@ def rules() -> SiteRulesResponse:
 @moderation_router.get("/transparency")
 def transparency(db: Session = Depends(get_db)) -> TransparencyResponse:
     return TransparencyResponse.model_validate(report(db))
+
+
+@moderation_router.get("/transparency/record/{number}")
+def log_code(number: int, db: Session = Depends(get_db)) -> LogCodeResponse:
+    """Check a code noted earlier: the log's code as it stood after that many records."""
+    code = chain.code_at(db, number)
+    if code is None:
+        raise HTTPException(status_code=404, detail="There's no record with that number yet.")
+    return LogCodeResponse(number=number, code=code)
 
 
 @moderation_router.get("/mine")

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Query, Session, joinedload
 from app.auth.models import User
 from app.common.utils import paginate
 from app.engagement.trending import ranked_post_ids
+from app.integrity.coordination import damped_counts
 
 from .constants import MEDIA_TYPE_FILTERS
 from .models import PostModel, PostSave, Repost
@@ -180,6 +181,14 @@ def _algo_score_query(
         + func.coalesce(PostModel.laughs, 0) * weights.laugh
         + func.coalesce(PostModel.saves, 0) * weights.save
     )
+    # Likes and reposts from accounts in a coordination cluster don't count (app/integrity).
+    damped = damped_counts(db)
+    if damped is not None:
+        positive_engagement = (
+            positive_engagement
+            - func.coalesce(damped.c.likes, 0) * weights.like
+            - func.coalesce(damped.c.reposts, 0) * weights.repost
+        )
     engagement = positive_engagement - func.coalesce(flags.c.flags, 0) * weights.slop
     recency_score = (
         func.coalesce(PostModel.unix_timestamp, 0) / _RECENCY_TIMESTAMP_DIVISOR * weights.recency
@@ -188,8 +197,7 @@ def _algo_score_query(
     score = engagement + recency_score + tailored
 
     return by_active_authors(
-        db.query(PostModel)
-        .outerjoin(flags, PostModel.id == flags.c.post_id)
+        _with_damped(db.query(PostModel).outerjoin(flags, PostModel.id == flags.c.post_id), damped)
         .options(joinedload(PostModel.user), joinedload(PostModel.parent_post))
         .filter(PostModel.is_reply == False)  # noqa: E712
     ).order_by(
@@ -198,6 +206,10 @@ def _algo_score_query(
         score.desc(),
         PostModel.unix_timestamp.desc(),
     )
+
+
+def _with_damped(query: Query[PostModel], damped) -> Query[PostModel]:  # type: ignore[no-untyped-def]
+    return query if damped is None else query.outerjoin(damped, PostModel.id == damped.c.post_id)
 
 
 def _own_new_since() -> int:

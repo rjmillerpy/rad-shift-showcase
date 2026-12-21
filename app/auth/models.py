@@ -64,6 +64,9 @@ class User(Base):
     # Notification kinds this person turned off (app/notifications).
     notifications_off = Column(JSON, nullable=True)
     is_admin = Column(Boolean, default=False, nullable=False)
+    # Run by a program, not a person (RadShift's generator accounts): labelled
+    # on the profile and on every post (app/integrity).
+    is_automated = Column(Boolean, default=False, nullable=False, server_default="false")
     # Permanently banned: takes two moderators (app/moderation).
     is_banned = Column(Boolean, default=False, nullable=False)
     # Suspended until then (one moderator, 7 days at most): they can read but

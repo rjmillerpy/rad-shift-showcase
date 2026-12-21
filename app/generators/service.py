@@ -155,6 +155,7 @@ def attach_profile(source_id: int, user_id: int, db: Session) -> GeneratorProfil
         raise HTTPException(status_code=404, detail="User not found")
 
     profile = GeneratorProfile(source_id=source_id, user_id=user_id)
+    user.is_automated = True  # it posts for a generator now: labelled as automated
     db.add(profile)
     db.commit()
     db.refresh(profile)

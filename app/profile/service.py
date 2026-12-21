@@ -76,6 +76,7 @@ def _get_user_profile(
         "bio": user.bio,
         "profile_picture_url": user.profile_picture_url,
         "zodiac_sign": user.zodiac_sign,
+        "automated": bool(user.is_automated),
         "banner_url": user.banner_url,
         "has_canvas": has_canvas(user),
         "theme": stored_theme(user),

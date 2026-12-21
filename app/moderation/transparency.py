@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.admin import chain
 from app.admin.models import AdminAction
 
 from .decisions import DECISIONS
@@ -26,7 +27,10 @@ def report(db: Session) -> dict[str, Any]:
     by_rule = _counts(db, AdminAction.rule, acted)
     by_kind = _counts(db, AdminAction.action_type, acted)
     appeals = db.query(Appeal).join(AdminAction, AdminAction.id == Appeal.action_id).filter(*acted)
+    entries, head = chain.head(db)
     return {
+        "log_entries": entries,
+        "log_head": head,
         "days": WINDOW_DAYS,
         "actions": sum(by_kind.values()),
         "by_rule": [{"label": r.title, "count": by_rule.get(r.key, 0)} for r in SITE_RULES]

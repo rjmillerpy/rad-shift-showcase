@@ -267,6 +267,7 @@ def _build_single_response(
         ai_label=post.ai_label,
         community_note=shown_notes.get(post.id),
         zodiac_sign=post.user.zodiac_sign,
+        automated=bool(post.user.is_automated),
         widget=build_widget_summary(post),
     )
 

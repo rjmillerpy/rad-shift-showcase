@@ -236,6 +236,8 @@ class MusicResponse(FrozenModel):
 
 class ProfileResponse(FrozenModel):
     username: str
+    # Run by a program, not a person: shown as a label.
+    automated: bool = False
     bio: str | None
     profile_picture_url: str | None
     zodiac_sign: ZodiacSign | None = None
