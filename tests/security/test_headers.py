@@ -47,10 +47,23 @@ def test_a_widget_keeps_its_own_policy_and_can_be_framed(
     assert page.headers["x-content-type-options"] == "nosniff"
 
 
-def test_the_api_docs_can_load_their_scripts(client):
-    docs = client.get("/docs")
-    assert "content-security-policy" not in docs.headers
-    assert docs.headers["x-content-type-options"] == "nosniff"
+def test_the_api_docs_are_off_unless_switched_on(client):
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404, path
+
+
+def test_switched_on_the_docs_can_load_their_scripts(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import create_app
+
+    monkeypatch.setenv("API_DOCS", "1")
+    with TestClient(create_app()) as docs_client:
+        page = docs_client.get("/docs")
+        assert page.status_code == 200
+        assert "content-security-policy" not in page.headers
+        assert page.headers["x-content-type-options"] == "nosniff"
+        assert docs_client.get("/openapi.json").json()["paths"]
 
 
 def test_a_cors_preflight_still_works(client):

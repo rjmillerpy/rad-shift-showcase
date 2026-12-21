@@ -152,7 +152,16 @@ def _authjwt_exception_handler(
 
 def create_app() -> FastAPI:
     # Every request passes the rate limits first (app/ratelimit/).
-    app = FastAPI(lifespan=_lifespan, dependencies=[Depends(enforce_rate_limits)])
+    # The interactive API docs and the OpenAPI file map every endpoint: off
+    # unless API_DOCS=1 (local development and the browser tests set it).
+    docs = os.getenv("API_DOCS", "") == "1"
+    app = FastAPI(
+        lifespan=_lifespan,
+        dependencies=[Depends(enforce_rate_limits)],
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
     # Full route templates for the rate limits, built on the first request.
     app.state.route_templates = RouteTemplates()
 

@@ -16,6 +16,7 @@ services:
       ANTHROPIC_API_KEY: ""   # no paid LLM calls; chronicle uses its rule-based fallback
       RESEND_API_KEY: ""      # emails go to the stack's Mailpit, never to a person
       SENTRY_DSN: ""          # the tests' deliberate failures never reach Sentry
+      API_DOCS: "1"           # e2e/test_feed_modes.py reads /openapi.json
       # Every test signs up a new user from this one address, past the signup
       # limit (5 an hour per IP). The limits are tested in tests/ratelimit/.
       RATE_LIMITS_ENABLED: "false"
