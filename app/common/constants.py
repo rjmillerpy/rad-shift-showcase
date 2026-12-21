@@ -24,6 +24,16 @@ S3_URL_TEMPLATE = "https://{bucket}.s3.amazonaws.com/{key}"
 # unreachable instead of hanging a request.
 DB_CONNECT_TIMEOUT_SECONDS = 10
 DB_POOL_RECYCLE_SECONDS = 300
+# Each server process's connection pool: DB_POOL_SIZE kept open, up to
+# DB_POOL_OVERFLOW more under load (SQLAlchemy's defaults, now explicit).
+DB_POOL_SIZE = 5
+DB_POOL_OVERFLOW = 10
+# Connections kept back from requests for work outside them: live-socket sign-ins,
+# the janitor and the generators' scheduler (app/common/admission.py).
+DB_POOL_RESERVE = 3
+# How long a request may queue for a connection before it gets a 503.
+ADMISSION_MAX_WAIT_SECONDS = 10
+ADMISSION_RETRY_AFTER_SECONDS = 5
 
 # What a banned or suspended user is told on any authenticated request. The
 # frontend recognises these words and shows them why, and how to appeal.

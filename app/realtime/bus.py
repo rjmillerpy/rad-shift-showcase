@@ -1,10 +1,15 @@
 """Publish live events, delivered only once the change they announce is saved.
 
-publish() queues an event on the database session. When that session
-commits, the queue goes out: through Postgres NOTIFY (so every server
-process hears it, see listener.py), or straight to this process's sockets
-when the database isn't Postgres (tests). A rollback drops the queue, so
-nobody is told about a message or notification that was never saved.
+publish() queues an event on the database session. On Postgres the queue
+goes out as NOTIFY on the session's own connection just before it commits:
+Postgres delivers a NOTIFY only when its transaction commits, so every
+server process hears it then (see listener.py), and a rollback drops it.
+Using the session's own connection matters: taking a second one from the
+pool while the request holds its first can leave every request waiting for
+a connection held by another (load test, 2026-12-21). On other databases
+(tests) the queue goes straight to this process's sockets after the commit.
+Either way nobody is told about a message or notification that was never
+saved.
 
 Events carry ids and kinds, never message text: clients fetch the rest
 through the API, which checks who may see it. NOTIFY payloads must stay
@@ -16,7 +21,7 @@ import logging
 from collections.abc import Iterable
 from typing import Any
 
-from sqlalchemy import Engine, event, text
+from sqlalchemy import Connection, event, text
 from sqlalchemy.orm import Session, SessionTransaction
 
 from .hub import hub
@@ -42,21 +47,29 @@ def publish(db: Session, user_ids: Iterable[int], payload: dict[str, Any]) -> No
         db.info.setdefault(_PENDING, []).append({"u": users, "e": payload})
 
 
-def _send(session: Session, items: list[dict[str, Any]]) -> None:
-    engine: Engine = session.get_bind().engine
-    if engine.dialect.name != "postgresql":
-        for item in items:
-            hub.deliver_threadsafe(item)
+def _is_postgres(session: Session) -> bool:
+    return session.get_bind().engine.dialect.name == "postgresql"
+
+
+def _notify(conn: Connection, items: list[dict[str, Any]]) -> None:
+    for item in items:
+        body = json.dumps(item, separators=(",", ":"))
+        if len(body.encode()) > MAX_PAYLOAD_BYTES:
+            logger.warning("realtime.payload_too_large", extra={"type": item["e"].get("type")})
+            continue
+        conn.execute(text("SELECT pg_notify(:channel, :body)"), {"channel": CHANNEL, "body": body})
+
+
+@event.listens_for(Session, "before_commit")
+def _before_commit(session: Session) -> None:
+    if not session.info.get(_PENDING) or not _is_postgres(session):
         return
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        for item in items:
-            body = json.dumps(item, separators=(",", ":"))
-            if len(body.encode()) > MAX_PAYLOAD_BYTES:
-                logger.warning("realtime.payload_too_large", extra={"type": item["e"].get("type")})
-                continue
-            conn.execute(
-                text("SELECT pg_notify(:channel, :body)"), {"channel": CHANNEL, "body": body}
-            )
+    # Flush first: an event queued by code that runs during the flush still
+    # goes out with this commit.
+    session.flush()
+    items = session.info.pop(_PENDING, None)
+    if items:
+        _notify(session.connection(), items)
 
 
 @event.listens_for(Session, "after_commit")
@@ -64,10 +77,13 @@ def _after_commit(session: Session) -> None:
     items = session.info.pop(_PENDING, None)
     if not items:
         return
-    try:
-        _send(session, items)
-    except Exception:  # live updates are a nicety: the saved change stands
-        logger.exception("realtime.publish_failed")
+    if _is_postgres(session):
+        # Queued after before_commit ran, which nothing in the app does: say
+        # so rather than take a second connection here.
+        logger.warning("realtime.queued_too_late", extra={"count": len(items)})
+        return
+    for item in items:
+        hub.deliver_threadsafe(item)
 
 
 @event.listens_for(Session, "after_soft_rollback")

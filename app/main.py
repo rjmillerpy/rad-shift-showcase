@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.common.admission import AdmissionMiddleware
 from app.common.auth_jwt import AuthJWTException
 
 from .account.deletion import tidy
@@ -169,6 +170,10 @@ def create_app() -> FastAPI:
     app.add_exception_handler(AuthJWTException, _authjwt_exception_handler)
 
     # Starlette runs the last-added middleware first (outermost).
+    # Innermost: requests queue here for a database slot, after the request
+    # log, CORS and metrics have seen them, so a 503 is logged, timed and
+    # carries CORS headers (app/common/admission.py).
+    app.add_middleware(AdmissionMiddleware)
     if metrics_enabled():
         # Wraps the app and times every request that reaches it; CORS
         # preflights are answered outside it, by CORSMiddleware.

@@ -178,7 +178,11 @@ def _amble_ready(page: Page, api: httpx.Client, token: str) -> None:
     ).raise_for_status()
     _sign_in(page, token)
     page.goto("/amble")
-    expect(page.get_by_test_id("amble-zoom-toggle")).to_be_visible()
+    # Ready: the game's canvas is drawn and the loading note is gone. (The
+    # zoom button used to stand in for this; it is a development-only tool.)
+    expect(page.get_by_test_id("amble-canvas-host").locator("canvas")).to_be_visible()
+    expect(page.get_by_test_id("amble-loading")).to_have_count(0)
+    expect(page.get_by_test_id("amble-error")).to_have_count(0)
 
 
 def _face(page: Page, entity_id: str) -> None:

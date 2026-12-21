@@ -7,7 +7,12 @@ from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from app.common.config import Config
-from app.common.constants import DB_CONNECT_TIMEOUT_SECONDS, DB_POOL_RECYCLE_SECONDS
+from app.common.constants import (
+    DB_CONNECT_TIMEOUT_SECONDS,
+    DB_POOL_OVERFLOW,
+    DB_POOL_RECYCLE_SECONDS,
+    DB_POOL_SIZE,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -19,11 +24,15 @@ def build_engine(url: str, connect_timeout: int = DB_CONNECT_TIMEOUT_SECONDS) ->
     database restart or idle disconnect costs a reconnect, not a failed
     request. pool_recycle: replace connections older than the idle cutoffs.
     connect_timeout: an unreachable server fails in seconds, not minutes.
+    pool_size/max_overflow: SQLAlchemy's defaults, stated so admission
+    control (app/common/admission.py) can size itself from them.
     """
     return create_engine(
         url,
         echo=False,
         pool_pre_ping=True,
+        pool_size=DB_POOL_SIZE,
+        max_overflow=DB_POOL_OVERFLOW,
         pool_recycle=DB_POOL_RECYCLE_SECONDS,
         connect_args={"connect_timeout": connect_timeout},
     )

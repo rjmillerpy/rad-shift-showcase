@@ -47,9 +47,24 @@ _TEXT_ITEMS = r"""() => {
     if (el.closest('svg, .fx, [aria-hidden="true"]')) continue;
     const style = getComputedStyle(el);
     if (style.visibility === 'hidden' || +style.opacity === 0) continue;
+    // Text faded out with an ancestor (a hover-only caption) is not on screen.
+    let alpha = 1;
+    for (let a = el; a && alpha >= 0.05; a = a.parentElement) alpha *= +getComputedStyle(a).opacity;
+    if (alpha < 0.05) continue;
     const range = document.createRange();
     range.selectNodeContents(node);
-    const box = range.getBoundingClientRect();
+    const full = range.getBoundingClientRect();
+    // Only the part that shows: a line clamp or a scrolled grid clips the rest,
+    // and pixels outside the clip belong to whatever is painted there.
+    let l = full.left, t = full.top, r = full.right, b = full.bottom;
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = a.getBoundingClientRect();
+      if (cs.overflowX !== 'visible') { l = Math.max(l, c.left); r = Math.min(r, c.right); }
+      if (cs.overflowY !== 'visible') { t = Math.max(t, c.top); b = Math.min(b, c.bottom); }
+    }
+    const box = {x: l, y: t, width: r - l, height: b - t};
     if (box.width < 2 || box.height < 2) continue;
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     if (box.y + box.height / 2 < innerHeight && hit && !el.contains(hit) && !hit.contains(el)) continue;
@@ -113,9 +128,17 @@ _BORDERS = r"""() => {
 _STILL = "*,*::before,*::after{transition:none!important;animation:none!important}"
 _HIDE_TEXT = (
     "*,*::before,*::after{color:transparent!important;text-shadow:none!important;"
+    "-webkit-text-fill-color:transparent!important;"
     "-webkit-text-stroke:0!important;caret-color:transparent!important}"
     "::placeholder{color:transparent!important}"
 )
+
+
+_HIDE_TEXT_INLINE = """() => { for (const el of document.querySelectorAll('*')) {
+    for (const [k, v] of [['color', 'transparent'], ['-webkit-text-fill-color', 'transparent'],
+                          ['text-shadow', 'none'], ['-webkit-text-stroke', '0']])
+        el.style.setProperty(k, v, 'important');
+} }"""
 
 
 def parse_colour(value: str) -> tuple[float, float, float, float]:
@@ -184,6 +207,10 @@ def measure_text(page: Page) -> list[TextItem]:
     page.wait_for_timeout(150)
     items = page.evaluate(_TEXT_ITEMS)
     page.add_style_tag(content=_HIDE_TEXT)
+    # A page rule with !important and higher specificity (a text fill colour,
+    # for one) would beat the sheet above and leave its text painted, to be
+    # measured against itself. An inline !important beats every sheet.
+    page.evaluate(_HIDE_TEXT_INLINE)
     page.wait_for_timeout(100)
     shot = Image.open(io.BytesIO(page.screenshot(full_page=True))).convert("RGB")
     measured = []
