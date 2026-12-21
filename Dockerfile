@@ -96,4 +96,7 @@ EXPOSE 5000
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
 # One worker on purpose: each worker would start its own generator scheduler.
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5000", "--no-server-header"]
+# Keep idle connections open longer than the load balancer does (idle_timeout in
+# infra/alb.tf), so it never reuses one the server has just closed: the 5 s
+# default dropped requests in the load test (tests/deploy/test_keep_alive.py).
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5000", "--no-server-header", "--timeout-keep-alive", "125"]

@@ -76,6 +76,7 @@ e2e = [
     "playwright==1.65.2",
     "psycopg2-binary==2.9.13",
     "httpx==0.28.1",
+    "pillow==13.0.0",
 ]
 
 # Cooldown deferred: exclude-newer is recorded in uv.lock, so adding it re-locks and

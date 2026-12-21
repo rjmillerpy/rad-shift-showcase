@@ -253,8 +253,8 @@ def _order_by_binding_options(
 
 
 def _to_amble_post(post: PostResponse, source_id: int) -> AmblePost:
-    """Map the rich internal PostResponse to the slim wire shape the amble
-    dialogue frame renders (CONTENT-06 essentials + Phase 1.5 engagement)."""
+    """Map the internal PostResponse to the wire shape the Amble reader renders:
+    everything a feed shows (Phase C), with the free-form metadata cleaned."""
     return AmblePost(
         id=source_id,
         author=post.username,
@@ -268,7 +268,81 @@ def _to_amble_post(post: PostResponse, source_id: int) -> AmblePost:
         content_warning=post.content_warning,
         ai_label=post.ai_label,
         community_note=post.community_note,
+        shares=post.shares,
+        laughs=post.laughs,
+        replies_count=post.replies_count,
+        quotes_count=post.quotes_count,
+        slop_count=post.slop_count,
+        saved_by_me=bool(post.is_saved_by_me),
+        laughed_by_me=bool(post.laughed_by_me),
+        is_me=bool(post.is_me),
+        automated=post.automated,
+        profile_picture_url=post.profile_picture_url,
+        image_url=post.image_url,
+        image_urls=list(post.image_urls or []),
+        video_url=post.video_url,
+        audio_url=post.audio_url,
+        document_urls=post.document_urls,
+        media_metadata=_clean_media(post.media_metadata),
+        post_metadata=clean_post_metadata(post.post_metadata),
+        quoted_post=post.quoted_post,
+        quote_unavailable=post.quote_unavailable,
+        widget=post.widget,
     )
+
+
+def _strings(value: object) -> list[str] | None:
+    if isinstance(value, list) and all(isinstance(v, str) for v in value):
+        return value
+    return None
+
+
+def _optional_str(value: object) -> bool:
+    return value is None or isinstance(value, str)
+
+
+def clean_post_metadata(raw: dict | None) -> dict:
+    """Only the known metadata keys, each the type the reader's schema expects.
+
+    post_metadata is a free-form JSON column. The Amble client validates each
+    response whole, so one malformed post would empty an entire page: drop
+    anything unexpected here instead.
+    """
+    raw = raw if isinstance(raw, dict) else {}
+    clean: dict = {}
+    for key in ("tags", "tagged_users"):
+        items = _strings(raw.get(key))
+        if items is not None:
+            clean[key] = items
+    if isinstance(raw.get("location"), str):
+        clean["location"] = raw["location"]
+    source = raw.get("source")
+    if (
+        isinstance(source, dict)
+        and all(isinstance(source.get(k), str) for k in ("platform", "name", "label"))
+        and _optional_str(source.get("url"))
+    ):
+        clean["source"] = {k: source.get(k) for k in ("platform", "name", "url", "label")}
+    card = raw.get("link_card")
+    if (
+        isinstance(card, dict)
+        and isinstance(card.get("url"), str)
+        and all(_optional_str(card.get(k)) for k in ("title", "image", "hostname"))
+    ):
+        clean["link_card"] = {k: card.get(k) for k in ("url", "title", "image", "hostname")}
+        if isinstance(card.get("is_video"), bool):
+            clean["link_card"]["is_video"] = card["is_video"]
+    return clean
+
+
+def _clean_media(raw: dict | None) -> dict | None:
+    """Media metadata without nulls where the reader expects a value or nothing."""
+    if not isinstance(raw, dict):
+        return None
+    clean = {k: v for k, v in raw.items() if not (k in ("format", "type") and v is None)}
+    if clean.get("type") not in (None, "audio", "video"):
+        clean.pop("type")
+    return clean
 
 
 def _clamp_limit(limit: int) -> int:

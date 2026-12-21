@@ -194,6 +194,7 @@ def _empty(user: User) -> None:
     for column in User.__table__.columns:
         if column.name not in _KEPT and column.nullable:
             setattr(user, column.name, None)
+    # nosemgrep: python.django.security.audit.unvalidated-password.unvalidated-password - 32 random bytes, never shown; not Django
     user.set_password(secrets.token_urlsafe(32))
     emptied = {
         "username": f"deleted-{secrets.token_hex(8)}",

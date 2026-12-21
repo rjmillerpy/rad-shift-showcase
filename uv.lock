@@ -1599,6 +1599,7 @@ dev = [
 ]
 e2e = [
     { name = "httpx" },
+    { name = "pillow" },
     { name = "playwright" },
     { name = "psycopg2-binary" },
     { name = "pytest" },
@@ -1664,6 +1665,7 @@ dev = [
 ]
 e2e = [
     { name = "httpx", specifier = "==0.28.1" },
+    { name = "pillow", specifier = "==13.0.0" },
     { name = "playwright", specifier = "==1.65.2" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "pytest", specifier = "==9.2.0" },

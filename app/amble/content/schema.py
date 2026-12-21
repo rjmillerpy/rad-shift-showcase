@@ -79,6 +79,29 @@ class AmblePost(FrozenModel):
     saves: int = 0
     liked_by_me: bool = False
     reposted_by_me: bool = False
+    # Phase C (Amble reads a post as fully as any feed): the rest of the
+    # feed's counts and per-viewer flags, the author's picture and labels, and
+    # the post's media, quote and widget, as /posts/algo serialises them.
+    shares: int = 0
+    laughs: int = 0
+    replies_count: int = 0
+    quotes_count: int = 0
+    slop_count: int = 0
+    saved_by_me: bool = False
+    laughed_by_me: bool = False
+    is_me: bool = False
+    automated: bool = False
+    profile_picture_url: str | None = None
+    image_url: str | None = None
+    image_urls: list[str] = Field(default_factory=list)
+    video_url: str | None = None
+    audio_url: str | None = None
+    document_urls: list[str] | None = None
+    media_metadata: dict | None = None
+    post_metadata: dict = Field(default_factory=dict)
+    quoted_post: dict | None = None
+    quote_unavailable: bool = False
+    widget: dict | None = None
     # Phase 2's safety labels, which the dialogue shows like every other mode:
     # the content warning it hides the post behind, why it's labelled AI,
     # and the helpful community note (id, text, source_url).

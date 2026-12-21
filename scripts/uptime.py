@@ -48,6 +48,7 @@ FAILURES_TO_ALERT = 2
 
 def http_ok(url: str) -> str | None:
     try:
+        # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected - only API and WEB above, set by whoever runs this machine
         with urllib.request.urlopen(url, timeout=10) as r:  # nosec B310 - fixed local URLs
             return None if r.status == 200 else f"answered {r.status}"
     except Exception as e:  # noqa: BLE001
