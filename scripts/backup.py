@@ -44,6 +44,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import subprocess  # nosec B404 - fixed argument lists, never a shell
 import sys
@@ -323,7 +324,7 @@ def restore_check(host: Host, dump: Path) -> dict:
     name = f"radshift-restore-check-{os.getpid()}"
     host.must(
         ["docker", "run", "-d", "--rm", "--name", name, "--network", "none",
-         "-e", "POSTGRES_PASSWORD=restore-check-only", "-e", "POSTGRES_USER=radshift",
+         "-e", f"POSTGRES_PASSWORD={secrets.token_hex(16)}", "-e", "POSTGRES_USER=radshift",
          "-e", "POSTGRES_DB=restored", "--tmpfs", "/var/lib/postgresql/data", RESTORE_IMAGE],
         "starting a throwaway database",
     )  # fmt: skip

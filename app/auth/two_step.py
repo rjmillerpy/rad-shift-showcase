@@ -74,7 +74,8 @@ NOT_ON = "Two-step sign-in is off."
 
 
 def hotp(key: bytes, counter: int, digits: int = DIGITS) -> str:
-    mac = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    # RFC 6238: authenticator apps use HMAC-SHA-1, which SHA-1 collisions don't weaken.
+    mac = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()  # NOSONAR (S4790)
     offset = mac[-1] & 0x0F
     number = struct.unpack(">I", mac[offset : offset + 4])[0] & 0x7FFFFFFF
     return str(number % 10**digits).zfill(digits)
