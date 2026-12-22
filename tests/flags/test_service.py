@@ -30,9 +30,12 @@ STARTUP_BUDGET_SECONDS = 1.0  # configure() must not wait for flagd
 # the provider's sync loop ("Cannot invoke RPC") can touch the channel after
 # it closed, and the thread dies with "Channel closed!". Harmless to the app
 # (it happens only at shutdown); recheck when upgrading
-# openfeature-provider-flagd past 0.5.2. The filter matches only that message.
+# openfeature-provider-flagd past 0.5.2. The filter matches only those two
+# messages: grpcio says "Channel closed!" or "Cannot invoke RPC on closed
+# channel!" depending on which thread loses the race.
 pytestmark = pytest.mark.filterwarnings(
-    "ignore:(?s).*Channel closed!:pytest.PytestUnhandledThreadExceptionWarning"
+    "ignore:(?s).*(Channel closed!|Cannot invoke RPC on closed channel!)"
+    ":pytest.PytestUnhandledThreadExceptionWarning"
 )
 THREAD_EXIT_SECONDS = (
     5  # the provider gives up connecting after FLAGD_DEADLINE_MS; grpc winds down within ~3 s

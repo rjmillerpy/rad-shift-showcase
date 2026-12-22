@@ -22,6 +22,12 @@ SEMGREP_RULESETS=(p/default p/python p/typescript p/react)
 # 2026-12-12 with no fix released. Checkov reads only our own Terraform, and
 # the app itself doesn't use orjson (its audit above is clean). Drop these
 # once a fixed orjson is out and infra/tools/uv.lock picks it up.
+# Pillow 13.0.0 (the app's own): ImageMath integer division and modulo can
+# raise a hardware exception (GHSA-rr9w-vmjp-9cg9, published 2026-12-22, no
+# fix released). The app never uses ImageMath or evaluates expressions on
+# images (app/common/images.py, app/avatar/generator.py). Drop this once a
+# fixed Pillow is out and uv.lock picks it up.
+APP_IGNORED_VULNS=(GHSA-rr9w-vmjp-9cg9)
 TOOLS_IGNORED_VULNS=(PYSEC-2026-1325 PYSEC-2026-4403 PYSEC-2026-4404 PYSEC-2026-4405 PYSEC-2026-4406)
 
 semgrep_scan() {
@@ -52,7 +58,9 @@ grype_scan() {
 
 main() {
   semgrep_scan
-  pip_audit_project .
+  local app_ignores=()
+  for id in "${APP_IGNORED_VULNS[@]}"; do app_ignores+=(--ignore-vuln "$id"); done
+  pip_audit_project . "${app_ignores[@]}"
   local ignores=()
   for id in "${TOOLS_IGNORED_VULNS[@]}"; do ignores+=(--ignore-vuln "$id"); done
   pip_audit_project infra/tools "${ignores[@]}"
