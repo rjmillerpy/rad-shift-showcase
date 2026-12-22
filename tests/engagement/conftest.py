@@ -28,7 +28,7 @@ def sessions(db_session) -> Callable:
 
 
 def event(
-    event_type: PostEventType = PostEventType.LIKED,
+    event_type: PostEventType = PostEventType.CREATED,
     post_id: int = 1,
     occurred_at: float = 1_000_000.0,
     event_id: str | None = None,

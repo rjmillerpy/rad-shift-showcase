@@ -67,8 +67,14 @@ def test_every_type_has_a_weight():
         (PostEventType.LAUGHED, PostEventType.UNLAUGHED),
         (PostEventType.SAVED, PostEventType.UNSAVED),
         (PostEventType.REPOSTED, PostEventType.UNREPOSTED),
+        (PostEventType.REACTED, PostEventType.UNREACTED),
     ],
 )
 def test_an_undo_cancels_its_action(do, undo):
     assert EVENT_WEIGHTS[do] + EVENT_WEIGHTS[undo] == 0
     assert EVENT_WEIGHTS[do] > 0
+
+
+def test_talking_outweighs_tapping():
+    tap = max(EVENT_WEIGHTS[PostEventType.LIKED], EVENT_WEIGHTS[PostEventType.LAUGHED])
+    assert EVENT_WEIGHTS[PostEventType.REACTED] > EVENT_WEIGHTS[PostEventType.REPLIED] > tap

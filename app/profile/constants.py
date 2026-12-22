@@ -151,3 +151,9 @@ MAX_MUSIC_LINK_CHARS = 500
 # listed in app/profile/schema.Material and ColourTheme. None means "follow
 # the device".
 DEFAULT_APPEARANCE_SETTINGS: dict = {"material": None, "theme": None}
+
+# Reading (Thinking-first design, Phase 1): how many posts a feed shows before
+# its stopping point ("ok that's 20"), 0 meaning no stopping point, and whether
+# the reading view hides counts, badges and reactions.
+STOP_AFTER_CHOICES = (15, 20, 30, 0)
+DEFAULT_READING_SETTINGS: dict = {"stop_after": 20, "reading_view": False}

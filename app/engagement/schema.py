@@ -28,16 +28,24 @@ class PostEventType(StrEnum):
     SAVED = "post.saved"
     UNSAVED = "post.unsaved"
     SHARED = "post.shared"
+    REACTED = "post.reacted"
+    UNREACTED = "post.unreacted"
+    REPLIED = "post.replied"
 
 
 # How much each event moves a post's trending score. Undo events cancel
-# their counterpart exactly.
+# their counterpart exactly. Reactions that say something and replies weigh
+# most, one-tap likes and laughs least (Thinking-first design: trending
+# favours posts that got people talking, not a pile of taps).
 EVENT_WEIGHTS: dict[PostEventType, float] = {
     PostEventType.CREATED: 1.0,
-    PostEventType.LIKED: 1.0,
-    PostEventType.UNLIKED: -1.0,
-    PostEventType.LAUGHED: 1.0,
-    PostEventType.UNLAUGHED: -1.0,
+    PostEventType.LIKED: 0.5,
+    PostEventType.UNLIKED: -0.5,
+    PostEventType.LAUGHED: 0.5,
+    PostEventType.UNLAUGHED: -0.5,
+    PostEventType.REACTED: 3.0,
+    PostEventType.UNREACTED: -3.0,
+    PostEventType.REPLIED: 2.0,
     PostEventType.SAVED: 2.0,
     PostEventType.UNSAVED: -2.0,
     PostEventType.REPOSTED: 3.0,

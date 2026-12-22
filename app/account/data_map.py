@@ -77,6 +77,7 @@ PLACES: tuple[Place, ...] = (
     Place("post_like", "user_id", _E, "likes"),
     Place("post_laughs", "user_id", _E, "laughs"),
     Place("post_saves", "user_id", _E, "saved posts"),
+    Place("post_reactions", "user_id", _E, "reactions and their notes"),
     Place("post_shares", "user_id", _E, "shares"),
     Place("reposts", "user_id", _E, "reposts"),
     Place("slop", "user_id", _E, "slop flags"),

@@ -71,6 +71,9 @@ class PostResponse:
     is_followed_by_me: bool | None = None
     is_saved_by_me: bool | None = None
     laughed_by_me: bool | None = None
+    # Reactions that say something, by kind, and the viewer's own (app/posts/reactions.py).
+    reactions: dict[str, int] | None = None
+    my_reaction: str | None = None
     is_me: bool | None = None
     media_metadata: dict | None = None
     quoted_post: dict | None = None

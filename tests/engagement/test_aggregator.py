@@ -102,7 +102,7 @@ def stop():
 
 def liked(post_id, offset=0, event_id=None):
     return message(
-        event(PostEventType.LIKED, post_id, T0, event_id=event_id).model_dump_json(),
+        event(PostEventType.CREATED, post_id, T0, event_id=event_id).model_dump_json(),
         offset=offset,
     )
 
@@ -151,7 +151,7 @@ class TestConsumeOne:
         assert consume_one(consumer, sessions, RecordingProducer(), stop) is Outcome.APPLIED
 
         assert consumer.committed_offset == 1
-        assert db_session.get(ProcessedPostEvent, f"{PostEventType.LIKED}-{post.id}-{T0}")
+        assert db_session.get(ProcessedPostEvent, f"{PostEventType.CREATED}-{post.id}-{T0}")
 
     def test_a_dead_lettered_message_is_committed_too(self, sessions, stop):
         consumer = FakeConsumer([message(b"garbage", offset=0)])

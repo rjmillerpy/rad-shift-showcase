@@ -1,15 +1,15 @@
-"""Posting and friend streaks, on fixed clocks around UTC midnight."""
+"""Taking-part and friend streaks, on fixed clocks around UTC midnight."""
 
 import pytest
 
-from app.posts.models import PostLike, PostModel, Repost
+from app.posts.models import PostLike, PostModel, PostReaction, PostSave, Repost
 from app.profile.constants import SECONDS_PER_DAY, STREAK_WINDOW_DAYS
 from app.profile.streaks import (
     Streak,
     current_streak,
     friend_streak,
     longest_run,
-    posting_streak,
+    taking_part_streak,
     utc_day,
 )
 
@@ -60,25 +60,41 @@ def _post(db, user, when, parent=None, draft=False):
     return post
 
 
-class TestPosting:
-    def test_days_in_a_row_up_to_today(self, pair, db_session):
-        ann, _ = pair
-        for offset in (0, -1, -2, -4):
-            _post(db_session, ann, at(offset))
-        assert posting_streak(ann.id, db_session, now=NOON) == Streak(3)
+class TestTakingPart:
+    def test_replies_reactions_and_saves_for_later_count_days_in_a_row(self, pair, db_session):
+        ann, ben = pair
+        bens = _post(db_session, ben, at(-10))
+        _post(db_session, ann, at(0), parent=bens)
+        db_session.add(
+            PostReaction(user_id=ann.id, post_id=bens.id, kind="helpful", created_at=at(-1))
+        )
+        db_session.add(PostSave(user_id=ann.id, post_id=bens.id, later=True, created_at=at(-2)))
+        db_session.commit()
+        _post(db_session, ann, at(-4), parent=bens)
+        assert taking_part_streak(ann.id, db_session, now=NOON) == Streak(3)
+
+    def test_posting_alone_and_plain_saves_dont_count(self, pair, db_session):
+        ann, ben = pair
+        bens = _post(db_session, ben, at(-10))
+        _post(db_session, ann, at(0))
+        db_session.add(PostSave(user_id=ann.id, post_id=bens.id, created_at=at(0)))
+        db_session.commit()
+        assert taking_part_streak(ann.id, db_session, now=NOON) == Streak()
 
     def test_at_risk_until_today_is_done(self, pair, db_session):
-        ann, _ = pair
-        _post(db_session, ann, at(-1, DAY - 1))  # one second before midnight
-        assert posting_streak(ann.id, db_session, now=at(0, 1)) == Streak(1, at_risk=True)
-        _post(db_session, ann, at(0, 2))
-        assert posting_streak(ann.id, db_session, now=at(0, 3)) == Streak(2)
+        ann, ben = pair
+        bens = _post(db_session, ben, at(-10))
+        _post(db_session, ann, at(-1, DAY - 1), parent=bens)  # one second before midnight
+        assert taking_part_streak(ann.id, db_session, now=at(0, 1)) == Streak(1, at_risk=True)
+        _post(db_session, ann, at(0, 2), parent=bens)
+        assert taking_part_streak(ann.id, db_session, now=at(0, 3)) == Streak(2)
 
-    def test_drafts_and_old_posts_dont_count(self, pair, db_session):
-        ann, _ = pair
-        _post(db_session, ann, at(0), draft=True)
-        _post(db_session, ann, NOON - (STREAK_WINDOW_DAYS + 1) * DAY)
-        assert posting_streak(ann.id, db_session, now=NOON) == Streak()
+    def test_drafts_and_old_replies_dont_count(self, pair, db_session):
+        ann, ben = pair
+        bens = _post(db_session, ben, at(-10))
+        _post(db_session, ann, at(0), parent=bens, draft=True)
+        _post(db_session, ann, NOON - (STREAK_WINDOW_DAYS + 1) * DAY, parent=bens)
+        assert taking_part_streak(ann.id, db_session, now=NOON) == Streak()
 
 
 class TestFriends:

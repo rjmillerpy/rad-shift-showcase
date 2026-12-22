@@ -17,6 +17,7 @@ from app.community_notes.models import CommunityNote
 
 from .constants import WIDGET_APPROVED
 from .models import PostLaugh, PostLike, PostModel, PostSave, Repost, Slop
+from .reactions import batch_counts, batch_mine
 from .schema import PostResponse
 
 
@@ -228,6 +229,8 @@ def _build_single_response(
     repost_map: dict | None,
     saved_override: bool | None,
     shown_notes: dict[int, dict],
+    reaction_counts: dict[int, dict[str, int]],
+    my_reactions: dict[int, str],
 ) -> PostResponse:
     is_me = bool(current_user and post.user.id == current_user.id)
     is_saved = saved_override if saved_override is not None else post.id in interactions["saved"]
@@ -257,6 +260,8 @@ def _build_single_response(
         is_followed_by_me=(post.user.id in followed_ids if current_user else False),
         is_saved_by_me=is_saved,
         laughed_by_me=post.id in interactions["laughed"],
+        reactions=reaction_counts.get(post.id, {}),
+        my_reaction=my_reactions.get(post.id),
         is_me=is_me,
         reposted_by=(repost_map or {}).get(post.id, []) if repost_map else None,
         media_metadata=post.media_metadata,
@@ -301,6 +306,8 @@ def build_post_responses(
     interactions = _batch_interaction_ids(post_ids, current_user, db)
     followed_ids: set[int] = {u.id for u in current_user.followed} if current_user else set()
     shown_notes = _batch_shown_notes(post_ids, db)
+    reaction_counts = batch_counts(post_ids, db)
+    my_reactions = batch_mine(post_ids, current_user, db)
 
     return [
         _build_single_response(
@@ -314,6 +321,8 @@ def build_post_responses(
             repost_map=repost_map,
             saved_override=saved_override,
             shown_notes=shown_notes,
+            reaction_counts=reaction_counts,
+            my_reactions=my_reactions,
         )
         for post in posts
     ]

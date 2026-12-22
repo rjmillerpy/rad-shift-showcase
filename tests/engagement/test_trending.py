@@ -46,14 +46,14 @@ class TestApplyEvent:
 
     def test_a_later_event_adds_to_the_decayed_score(self, db_session, post):
         apply_event(db_session, event(PostEventType.REPOSTED, post.id, T0))
-        apply_event(db_session, event(PostEventType.LIKED, post.id, T0 + HALF_LIFE_SECONDS))
+        apply_event(db_session, event(PostEventType.CREATED, post.id, T0 + HALF_LIFE_SECONDS))
 
         value, updated_at = score(db_session, post.id)
         assert value == pytest.approx(3.0 / 2 + 1.0)
         assert updated_at == T0 + HALF_LIFE_SECONDS
 
     def test_a_late_event_counts_as_of_its_own_time(self, db_session, post):
-        apply_event(db_session, event(PostEventType.LIKED, post.id, T0 + HALF_LIFE_SECONDS))
+        apply_event(db_session, event(PostEventType.CREATED, post.id, T0 + HALF_LIFE_SECONDS))
         apply_event(db_session, event(PostEventType.REPOSTED, post.id, T0))
 
         value, updated_at = score(db_session, post.id)
@@ -67,14 +67,14 @@ class TestApplyEvent:
         assert score(db_session, post.id)[0] == pytest.approx(0.0)
 
     def test_a_redelivered_event_changes_nothing(self, db_session, post):
-        liked = event(PostEventType.LIKED, post.id, T0)
-        apply_event(db_session, liked)
+        created = event(PostEventType.CREATED, post.id, T0)
+        apply_event(db_session, created)
 
-        assert apply_event(db_session, liked) is False
+        assert apply_event(db_session, created) is False
         assert score(db_session, post.id)[0] == 1.0
 
     def test_an_event_for_a_deleted_post_is_remembered_and_skipped(self, db_session):
-        gone = event(PostEventType.LIKED, post_id=999, occurred_at=T0)
+        gone = event(PostEventType.CREATED, post_id=999, occurred_at=T0)
 
         assert apply_event(db_session, gone) is True
         assert db_session.get(PostTrending, 999) is None
@@ -94,9 +94,9 @@ class TestRankedPostIds:
         for i in range(2):
             apply_event(
                 db_session,
-                event(PostEventType.LIKED, fresh, T0 + 4 * HALF_LIFE_SECONDS, event_id=f"l{i}"),
+                event(PostEventType.CREATED, fresh, T0 + 4 * HALF_LIFE_SECONDS, event_id=f"l{i}"),
             )
-        apply_event(db_session, event(PostEventType.LIKED, older, T0 + 3 * HALF_LIFE_SECONDS))
+        apply_event(db_session, event(PostEventType.CREATED, older, T0 + 3 * HALF_LIFE_SECONDS))
 
         assert ranked_post_ids(db_session, now=T0 + 4 * HALF_LIFE_SECONDS) == [
             fresh,
@@ -106,7 +106,7 @@ class TestRankedPostIds:
 
     def test_posts_decayed_below_the_floor_drop_out(self, db_session, create_user, create_post):
         (post_id,) = self.make_posts(create_user, create_post, 1)
-        apply_event(db_session, event(PostEventType.LIKED, post_id, T0))
+        apply_event(db_session, event(PostEventType.CREATED, post_id, T0))
         # Just above and just below TRENDING_MIN_SCORE.
         halvings_to_floor = 0
         while 2**-halvings_to_floor >= TRENDING_MIN_SCORE:

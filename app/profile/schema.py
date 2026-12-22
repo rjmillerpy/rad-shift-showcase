@@ -181,6 +181,16 @@ class AppearanceSettingsRequest(BaseModel):
     theme: ColourTheme | None = None
 
 
+StopAfter = Literal[15, 20, 30, 0]
+
+
+class ReadingSettingsRequest(BaseModel):
+    """Only the fields sent change. stop_after 0 means no stopping point."""
+
+    stop_after: StopAfter | None = None
+    reading_view: bool | None = None
+
+
 class AgoraSettingsRequest(BaseModel):
     posts_per_page: int | None = None
     sort_by: str | None = None
@@ -245,7 +255,8 @@ class ProfileResponse(FrozenModel):
     theme: ProfileTheme | None = None
     top_friends: list[TopFriend] = []
     has_canvas: bool = False
-    posting_streak: StreakOut = StreakOut()
+    # Days in a row they replied, reacted or saved something for later.
+    streak: StreakOut = StreakOut()
     badges: list[BadgeOut] = []
     music_links: list[MusicLinkOut] = []
     profile_song: MusicLinkOut | None = None
@@ -338,6 +349,11 @@ class ChronicleSettingsResponse(FrozenModel):
 class AppearanceSettingsResponse(FrozenModel):
     material: Material | None
     theme: ColourTheme | None
+
+
+class ReadingSettingsResponse(FrozenModel):
+    stop_after: StopAfter
+    reading_view: bool
 
 
 class AgoraSettingsResponse(FrozenModel):

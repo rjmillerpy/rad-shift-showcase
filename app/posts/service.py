@@ -75,6 +75,8 @@ def create_post(
     db.commit()
     if not is_draft:
         emit(PostEventType.CREATED, new_post.id, user.id)
+        if parent is not None and is_reply:
+            emit(PostEventType.REPLIED, int(parent.id), user.id)
 
 
 def get_post_by_post_id(post_id: int, db: Session) -> PostModel | None:

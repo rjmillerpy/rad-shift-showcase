@@ -49,6 +49,9 @@ class User(Base):
     # app/profile/schema.Material and ColourTheme), saved so it follows them across
     # devices. None, or a missing key, means "follow the device".
     appearance_settings = Column(JSON, nullable=True)
+    # Reading settings: the feed's stopping point and the reading view (see
+    # app/profile/constants.DEFAULT_READING_SETTINGS). None means the defaults.
+    reading_settings = Column(JSON, nullable=True)
     # Astrology feed mode: the sign the user chose to show, or None (a sign is
     # then picked at random from the username). Only the sign: a birthday
     # typed to work it out stays in the browser.

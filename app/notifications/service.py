@@ -20,11 +20,20 @@ from app.realtime.bus import publish
 
 from .models import Notification
 
-KINDS = ("like", "repost", "reply", "follow", "message_request", "chat_invite", "chat_mention")
+KINDS = (
+    "like",
+    "reaction",
+    "repost",
+    "reply",
+    "follow",
+    "message_request",
+    "chat_invite",
+    "chat_mention",
+)
 # What a moderator or a chat's admins did to you. Always delivered, whoever
 # has blocked whom: nobody is acted on without being told (app/moderation).
 NOTICES = ("moderation", "chat_action")
-GROUPED_KINDS = frozenset({"like", "repost"})
+GROUPED_KINDS = frozenset({"like", "reaction", "repost"})
 PAGE_ROWS = 300
 MAX_GROUPS = 50
 KEEP_DAYS = 90

@@ -27,7 +27,7 @@ from .constants import (
     PROFILE_PIC_S3_KEY_PREFIX,
 )
 from .schema import ProfileData, ProfileTheme
-from .streaks import current_streak, posting_days, utc_day
+from .streaks import current_streak, taking_part_days, utc_day
 from .top_friends import top_friends_of
 
 logger = logging.getLogger(__name__)
@@ -65,7 +65,7 @@ def _get_user_profile(
     post_responses = build_post_responses(posts, current_user, db)
     friends = top_friends_of(user, db)
     now = int(time.time())
-    days = posting_days(int(user.id), db, now)
+    days = taking_part_days(int(user.id), db, now)
     streak = current_streak(days, utc_day(now))
     best_friend_streak = max((f["streak_days"] for f in friends), default=0)
     facts = gather_facts(user, days, has_canvas(user), best_friend_streak, db)
@@ -81,7 +81,7 @@ def _get_user_profile(
         "has_canvas": has_canvas(user),
         "theme": stored_theme(user),
         "top_friends": friends,
-        "posting_streak": {"days": streak.days, "at_risk": streak.at_risk},
+        "streak": {"days": streak.days, "at_risk": streak.at_risk},
         "badges": earned_badges(facts),
         "music_links": music["links"],
         "profile_song": music["song"],

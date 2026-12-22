@@ -2,8 +2,9 @@
 
 Every badge is a check over the same bounded facts, so a badge appears the
 moment it's earned, also counts what happened before badges existed, and
-can't be granted by hand or faked. Nothing rewards getting ratioed or bulk
-posting: badges mark taking part, making things and friendship. The one for
+can't be granted by hand or faked. Nothing rewards likes, getting ratioed or
+bulk posting: badges mark taking part, saying useful things, making things
+and friendship (Thinking-first design). The one for
 ratio-ing someone shows only for people who turned Dunk mode on.
 Negative badges (Scarlet Letters) come later and work differently: given by
 moderators, appealable, expiring.
@@ -18,7 +19,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Query, Session
 
 from app.auth.models import User, followers
-from app.posts.models import PostModel
+from app.posts.models import PostModel, PostReaction
 from app.posts.ratio import ratios_won
 from app.widgets.models import Widget
 
@@ -28,7 +29,7 @@ from .streaks import longest_run
 WEEK_STREAK_DAYS = 7
 MONTH_STREAK_DAYS = 30
 CONVERSATIONALIST_REPLIES = 50
-CROWD_PLEASER_LIKES = 100
+REACTIONS_FOR_A_BADGE = 10
 BEST_FRIENDS_STREAK_DAYS = 30
 FOLLOWED_BY = 100
 APPROVED = "approved"
@@ -39,9 +40,9 @@ class Facts:
     """Everything the badges look at, gathered once per profile view."""
 
     has_posted: bool
-    posting_days: set[int]
+    taking_part_days: set[int]
     replies: int
-    most_likes: int
+    reactions_received: dict[str, int]
     approved_widgets: int
     has_canvas: bool
     best_friend_streak: int
@@ -62,15 +63,23 @@ class Badge:
 BADGES: tuple[Badge, ...] = (
     Badge("first_post", "🌱", "First post", "Posted for the first time.",
           lambda f: f.has_posted),
-    Badge("on_a_roll", "🔥", "On a roll", f"Posted {WEEK_STREAK_DAYS} days in a row.",
-          lambda f: longest_run(f.posting_days) >= WEEK_STREAK_DAYS),
-    Badge("unstoppable", "🌋", "Unstoppable", f"Posted {MONTH_STREAK_DAYS} days in a row.",
-          lambda f: longest_run(f.posting_days) >= MONTH_STREAK_DAYS),
+    Badge("on_a_roll", "🔥", "On a roll",
+          f"Replied, reacted or saved something {WEEK_STREAK_DAYS} days in a row.",
+          lambda f: longest_run(f.taking_part_days) >= WEEK_STREAK_DAYS),
+    Badge("unstoppable", "🌋", "Unstoppable",
+          f"Replied, reacted or saved something {MONTH_STREAK_DAYS} days in a row.",
+          lambda f: longest_run(f.taking_part_days) >= MONTH_STREAK_DAYS),
     Badge("conversationalist", "💬", "Conversationalist",
           f"Wrote {CONVERSATIONALIST_REPLIES} replies.",
           lambda f: f.replies >= CONVERSATIONALIST_REPLIES),
-    Badge("crowd_pleaser", "⭐", "Crowd pleaser", f"A post with {CROWD_PLEASER_LIKES} likes.",
-          lambda f: f.most_likes >= CROWD_PLEASER_LIKES),
+    Badge("helpful", "🛟", "Helpful", f"People found their posts helpful {REACTIONS_FOR_A_BADGE} times.",
+          lambda f: f.reactions_received.get("helpful", 0) >= REACTIONS_FOR_A_BADGE),
+    Badge("well_sourced", "📚", "Well sourced",
+          f"People said their sources were good {REACTIONS_FOR_A_BADGE} times.",
+          lambda f: f.reactions_received.get("good_sources", 0) >= REACTIONS_FOR_A_BADGE),
+    Badge("thought_starter", "💡", "Thought starter",
+          f"Their posts made people think {REACTIONS_FOR_A_BADGE} times.",
+          lambda f: f.reactions_received.get("made_me_think", 0) >= REACTIONS_FOR_A_BADGE),
     Badge("widget_maker", "🧩", "Widget maker", "Has a widget in the store.",
           lambda f: f.approved_widgets > 0),
     Badge("page_artist", "🎨", "Page artist", "Made their own profile page.",
@@ -87,7 +96,7 @@ BADGES: tuple[Badge, ...] = (
 
 
 def gather_facts(
-    user: User, posting_days: set[int], has_canvas: bool, best_friend_streak: int, db: Session
+    user: User, taking_part_days: set[int], has_canvas: bool, best_friend_streak: int, db: Session
 ) -> Facts:
     def scalar(query: Query[Any]) -> int:
         return int(query.scalar() or 0)
@@ -97,8 +106,8 @@ def gather_facts(
         PostModel.is_draft == False,  # noqa: E712
     )
     return Facts(
-        has_posted=bool(posting_days) or db.query(mine.exists()).scalar() is True,
-        posting_days=posting_days,
+        has_posted=db.query(mine.exists()).scalar() is True,
+        taking_part_days=taking_part_days,
         replies=scalar(
             db.query(func.count(PostModel.id)).filter(
                 PostModel.user_id == user.id,
@@ -106,7 +115,14 @@ def gather_facts(
                 PostModel.is_draft == False,  # noqa: E712
             )
         ),
-        most_likes=scalar(db.query(func.max(PostModel.likes)).filter(PostModel.user_id == user.id)),
+        reactions_received={
+            str(kind): int(n)
+            for kind, n in db.query(PostReaction.kind, func.count(PostReaction.id))
+            .join(PostModel, PostModel.id == PostReaction.post_id)
+            .filter(PostModel.user_id == user.id, PostReaction.user_id != user.id)
+            .group_by(PostReaction.kind)
+            .all()
+        },
         approved_widgets=scalar(
             db.query(func.count(Widget.id)).filter(
                 Widget.author_id == user.id, Widget.status == APPROVED

@@ -364,8 +364,13 @@ def get_saved_posts_formatted(
     current_user: User,
     db: Session,
     desc: bool = True,
+    *,
+    later_only: bool = False,
 ) -> list[PostResponse]:
-    saved = db.query(PostSave).filter_by(user_id=current_user.id).all()
+    query = db.query(PostSave).filter_by(user_id=current_user.id)
+    if later_only:
+        query = query.filter(PostSave.later.is_(True))
+    saved = query.all()
     post_ids = [s.post_id for s in saved]
     if not post_ids:
         return []

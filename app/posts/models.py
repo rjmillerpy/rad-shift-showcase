@@ -155,6 +155,15 @@ class PostSave(Base):
     # When it happened: coordinated rings react in lockstep (app/integrity).
     created_at = Column(Integer, nullable=True, default=_now)
 
+    # "save for later": the post comes back once, at the top of a visit after
+    # return_after, and returned_at records that it did. later False is a
+    # plain save, kept until it's unsaved.
+    later: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    return_after: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    returned_at: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="unique_user_post_save"),)
 
 
@@ -168,6 +177,21 @@ class PostLaugh(Base):
     created_at = Column(Integer, nullable=True, default=_now)
 
     __table_args__ = (UniqueConstraint("user_id", "post_id", name="unique_user_post_laugh"),)
+
+
+class PostReaction(Base):
+    """A reaction that says something (app/posts/reactions.py): one per person
+    per post, with an optional short note everyone can see."""
+
+    __tablename__ = "post_reactions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey("users.id"), index=True)
+    post_id: Mapped[int] = mapped_column(Integer, ForeignKey("posts.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str | None] = mapped_column(String(140), nullable=True)
+    created_at: Mapped[int] = mapped_column(Integer, default=_now)
+
+    __table_args__ = (UniqueConstraint("user_id", "post_id", name="unique_user_post_reaction"),)
 
 
 class Slop(Base):

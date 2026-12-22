@@ -1,6 +1,8 @@
 """Streaks: days in a row, Snapchat style.
 
-* A posting streak counts the UTC days in a row you posted (replies count).
+* Your streak counts the UTC days in a row you took part: replied to someone,
+  reacted to a post, or saved one for later (Thinking-first design). Posting
+  alone doesn't count, so the streak never rewards bulk posting.
 * A friend streak counts the UTC days in a row that you and a friend both
   reached each other: a reply to, quote of, or repost of one of their posts.
   Likes don't count: they're one tap and have no timestamp to put on a day.
@@ -17,7 +19,7 @@ from typing import Any, cast
 from sqlalchemy import ColumnElement
 from sqlalchemy.orm import Session, aliased
 
-from app.posts.models import PostModel, Repost
+from app.posts.models import PostModel, PostReaction, PostSave, Repost
 
 from .constants import SECONDS_PER_DAY, STREAK_WINDOW_DAYS
 
@@ -64,20 +66,34 @@ def _within_window(unix_time_column: Any, now: int) -> ColumnElement[bool]:
     return cast(ColumnElement[bool], unix_time_column >= window_start(now))
 
 
-def posting_days(user_id: int, db: Session, now: int) -> set[int]:
-    """The UTC days the user published something, within the window."""
-    day = _day_of(PostModel.unix_timestamp)
-    rows = (
-        db.query(day)
+def taking_part_days(user_id: int, db: Session, now: int) -> set[int]:
+    """The UTC days the user replied, reacted, or saved a post for later, within the window."""
+    replies = (
+        db.query(_day_of(PostModel.unix_timestamp))
         .filter(
             PostModel.user_id == user_id,
+            PostModel.is_reply == True,  # noqa: E712
             PostModel.is_draft == False,  # noqa: E712
             _within_window(PostModel.unix_timestamp, now),
         )
         .distinct()
-        .all()
     )
-    return {int(row[0]) for row in rows}
+    reactions = (
+        db.query(_day_of(PostReaction.created_at))
+        .filter(PostReaction.user_id == user_id, _within_window(PostReaction.created_at, now))
+        .distinct()
+    )
+    later = (
+        db.query(_day_of(PostSave.created_at))
+        .filter(
+            PostSave.user_id == user_id,
+            PostSave.later.is_(True),
+            PostSave.created_at.is_not(None),
+            _within_window(PostSave.created_at, now),
+        )
+        .distinct()
+    )
+    return {int(row[0]) for query in (replies, reactions, later) for row in query.all()}
 
 
 def reached_days(actor_id: int, target_id: int, db: Session, now: int) -> set[int]:
@@ -115,6 +131,6 @@ def friend_streak(user_id: int, friend_id: int, db: Session, now: int | None = N
     return current_streak(both, utc_day(moment))
 
 
-def posting_streak(user_id: int, db: Session, now: int | None = None) -> Streak:
+def taking_part_streak(user_id: int, db: Session, now: int | None = None) -> Streak:
     moment = int(time.time()) if now is None else now
-    return current_streak(posting_days(user_id, db, moment), utc_day(moment))
+    return current_streak(taking_part_days(user_id, db, moment), utc_day(moment))

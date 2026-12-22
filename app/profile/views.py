@@ -25,7 +25,9 @@ from .constants import (
     DEFAULT_APPEARANCE_SETTINGS,
     DEFAULT_BUBBLE_SETTINGS,
     DEFAULT_CHRONICLE_SETTINGS,
+    DEFAULT_READING_SETTINGS,
     MAX_USERNAME_PATH_LEN,
+    STOP_AFTER_CHOICES,
 )
 from .music_views import music_router
 from .schema import (
@@ -46,6 +48,8 @@ from .schema import (
     ProfilePictureResponse,
     ProfileResponse,
     ProfileThemeRequest,
+    ReadingSettingsRequest,
+    ReadingSettingsResponse,
     TopFriendsRequest,
     TopFriendsResponse,
 )
@@ -273,6 +277,39 @@ def update_appearance_settings(
 ) -> AppearanceSettingsResponse:
     return _appearance(
         apply_settings_update(user, "appearance_settings", DEFAULT_APPEARANCE_SETTINGS, body, db)
+    )
+
+
+def _reading(settings: dict) -> ReadingSettingsResponse:
+    """A stored value the app no longer offers reads back as the default."""
+    stop_after = settings.get("stop_after")
+    reading_view = settings.get("reading_view")
+    return ReadingSettingsResponse(
+        stop_after=stop_after
+        if stop_after in STOP_AFTER_CHOICES and not isinstance(stop_after, bool)
+        else DEFAULT_READING_SETTINGS["stop_after"],
+        reading_view=reading_view
+        if isinstance(reading_view, bool)
+        else DEFAULT_READING_SETTINGS["reading_view"],
+    )
+
+
+@profile_router.get("/me/reading-settings")
+def get_reading_settings(user: User = Depends(required_user)) -> ReadingSettingsResponse:
+    """Where feeds stop, and whether the reading view is on."""
+    return _reading(get_merged_settings(user, "reading_settings", DEFAULT_READING_SETTINGS))
+
+
+@profile_router.put("/me/reading-settings")
+def update_reading_settings(
+    body: ReadingSettingsRequest,
+    user: User = Depends(required_user),
+    db: Session = Depends(get_db),
+) -> ReadingSettingsResponse:
+    # null means "leave it": both fields always have a value to fall back to.
+    body = ReadingSettingsRequest(**body.model_dump(exclude_none=True))
+    return _reading(
+        apply_settings_update(user, "reading_settings", DEFAULT_READING_SETTINGS, body, db)
     )
 
 
