@@ -73,7 +73,7 @@ spark = [
 e2e = [
     "pytest==9.2.0",
     "pytest-playwright==0.10.0",
-    "playwright==1.65.2",
+    "playwright==1.66.1",
     "psycopg2-binary==2.9.13",
     "httpx==0.28.1",
     "pillow==13.0.0",
@@ -90,6 +90,10 @@ e2e = [
 # A rolling window (uv.lock records the span, not a date); a security fix
 # younger than that needs an explicit exclude-newer-package entry.
 exclude-newer = "14 days"
+# Security fixes younger than the window. playwright 1.66.1 (2026-12-18)
+# bundles Node 26.15.1, fixing CVE-2026-143945 (critical) in the Node that
+# 1.65.2 ships; the image scan blocks 1.65.2. Drop once 1.66.1 is 14 days old.
+exclude-newer-package = { playwright = "2026-12-19T00:00:00Z" }
 # An app, not an installable package: install dependencies only.
 package = false
 
