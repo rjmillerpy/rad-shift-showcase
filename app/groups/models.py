@@ -27,6 +27,10 @@ class GroupChat(Base):
         Integer, ForeignKey(CHATS, ondelete="SET NULL"), index=True
     )
     fork_point: Mapped[int | None] = mapped_column(Integer)
+    # Set when the chat is a reading club about this post (app/learning/clubs.py).
+    club_post_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("posts.id", ondelete="SET NULL"), index=True
+    )
 
 
 class GroupRules(Base):

@@ -68,6 +68,11 @@ class PostModel(Base):
     content_warning = Column(String(MAX_CONTENT_WARNING_LENGTH), nullable=True)
     # Why the post is labelled AI-generated (an AiLabel value), or null.
     ai_label = Column(String(32), nullable=True)
+    # A reply's extras (app/posts/reply_extras.py): what it is doing
+    # ("asking", "adding", "pushing_back", "joking") and where it comes from
+    # ({"kind": "link", "url", "domain"} or {"kind": "quote", "text"}).
+    reply_intent = Column(String(20), nullable=True)
+    reply_source = Column(JSON, nullable=True)
     # When a moderator last dismissed its slop flags; earlier flags stop counting.
     slop_cleared_at = Column(Integer, nullable=True)
     # A moderator took it down. Hidden from every query (below)

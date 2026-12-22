@@ -16,6 +16,7 @@ from sqlalchemy import Connection, Engine
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
+from app.posts.lookup import published_post_or_404
 from app.posts.models import PostModel
 from app.posts.serializer import by_active_authors
 
@@ -34,7 +35,7 @@ def write_note(
     post_id: int, author: User, text: str, source_url: str | None, db: Session
 ) -> CommunityNote:
     """Add a note to a post, or replace the author's existing one (its ratings reset)."""
-    post = _published_post_or_404(post_id, db)
+    post = published_post_or_404(post_id, db)
     if post.user_id == author.id:
         raise HTTPException(status_code=400, detail="You can't add a note to your own post")
     note = db.query(CommunityNote).filter_by(post_id=post_id, author_id=author.id).first()
@@ -94,7 +95,7 @@ def rescore(engine: Engine | Connection) -> None:
 
 def notes_for_post(post_id: int, db: Session) -> list[CommunityNote]:
     """Every live note on a post, shown or not, for the post's notes page."""
-    _published_post_or_404(post_id, db)
+    published_post_or_404(post_id, db)
     return (
         db.query(CommunityNote)
         .filter_by(post_id=post_id, is_removed=False)
@@ -140,17 +141,6 @@ def remove_note(note_id: int, db: Session) -> CommunityNote:
     note.is_removed = True
     note.status = NoteStatus.NEEDS_MORE_RATINGS.value
     return note
-
-
-def _published_post_or_404(post_id: int, db: Session) -> PostModel:
-    post = (
-        by_active_authors(db.query(PostModel))
-        .filter(PostModel.id == post_id, PostModel.is_draft.is_(False))
-        .first()
-    )
-    if post is None:
-        raise HTTPException(status_code=404, detail="Post not found")
-    return post
 
 
 def _live_note_or_404(note_id: int, db: Session) -> CommunityNote:

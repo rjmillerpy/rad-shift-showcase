@@ -139,6 +139,7 @@ def chat_out(me: User, chat: GroupChat, member: GroupMember, db: Session) -> dic
         "show_receipts": member.show_receipts,
         "notify": member.notify,
         "votes_open_to_members": len(people) > VOTE_MIN_MEMBERS,
+        "club_post_id": chat.club_post_id,
         "older_messages_waiting": bool(
             chat.revived_after is not None
             and any(after < chat.revived_after for c, after, _ in member.history if c == chat.id)

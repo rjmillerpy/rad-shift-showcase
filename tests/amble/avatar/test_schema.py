@@ -74,3 +74,27 @@ def test_avatar_response_permits_null_avatar_with_exists_false() -> None:
 def test_avatar_update_request_requires_avatar_key() -> None:
     with pytest.raises(ValidationError):
         AvatarUpdateRequest.model_validate({})
+
+
+OPTIONS = {
+    "hair_color": "pink",
+    "clothing_color": "forest",
+    "eye_color": "hazel",
+    "accessory": "sunglasses",
+    "facial_hair": "stubble",
+}
+
+
+def test_the_newer_options_are_kept_and_unset_ones_left_out() -> None:
+    dressed = AvatarHalfSchema.model_validate(_half(**OPTIONS)).model_dump()
+    assert dressed == {**VALID_HALF, **OPTIONS}
+    # An avatar saved before the options existed comes back exactly as it was.
+    assert AvatarHalfSchema.model_validate(VALID_HALF).model_dump() == VALID_HALF
+    assert AvatarHalfSchema.model_validate(_half(accessory=None)).model_dump() == VALID_HALF
+
+
+@pytest.mark.parametrize("field", sorted(OPTIONS))
+@pytest.mark.parametrize("value", ["", "x" * (MAX_ATTRIBUTE_LENGTH + 1)])
+def test_an_option_must_be_a_short_id(field: str, value: str) -> None:
+    with pytest.raises(ValidationError):
+        AvatarHalfSchema.model_validate(_half(**{field: value}))

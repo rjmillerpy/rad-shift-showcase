@@ -36,6 +36,7 @@ from .groups.views import groups_router
 from .health.views import health_router
 from .integrity.coordination import detect_hourly as detect_coordination
 from .integrity.views import integrity_router
+from .learning.views import learning_router
 from .logs.constants import REQUEST_ID_HEADER
 from .logs.middleware import RequestLogMiddleware
 from .media import worker as media_results
@@ -101,6 +102,7 @@ _ROUTERS: list[tuple] = [
     (generator_router, "/generators"),
     (trends_router, "/trends"),
     (community_notes_router, "/notes"),
+    (learning_router, "/learning"),
     (analytics_router, "/analytics"),
     (health_router, "/health"),
 ]

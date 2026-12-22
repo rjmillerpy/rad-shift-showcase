@@ -84,6 +84,9 @@ class PostResponse:
     content_warning: str | None = None
     # Why the post is labelled AI-generated: author, content_credentials, moderator.
     ai_label: str | None = None
+    # A reply's extras: what it is doing, and a link or a quote from the post it answers.
+    reply_intent: str | None = None
+    reply_source: dict | None = None
     # The community note shown under the post (id, text, source_url), if one is helpful.
     community_note: dict | None = None
     # The author's chosen sign for the Astrology mode, if they set one.

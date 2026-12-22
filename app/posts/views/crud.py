@@ -23,6 +23,7 @@ from ..feeds import (
     get_user_drafts_formatted,
 )
 from ..models import MAX_CONTENT_WARNING_LENGTH, AiLabel
+from ..reply_extras import MAX_SOURCE_QUOTE_LENGTH, MAX_SOURCE_URL_LENGTH, ReplyIntent
 from ..schema import (
     DraftsResponse,
     EarlierVersion,
@@ -113,6 +114,11 @@ def add_post(
     ai_generated: bool = Form(False),
     # A store widget to share in the post, played inside it.
     widget_id: int | None = Form(None),
+    # A reply's extras (app/posts/reply_extras.py): what it is doing, and a
+    # link or a passage quoted from the post it answers.
+    reply_intent: ReplyIntent | None = Form(None),
+    source_url: str | None = Form(None, max_length=MAX_SOURCE_URL_LENGTH),
+    source_quote: str | None = Form(None, max_length=MAX_SOURCE_QUOTE_LENGTH),
     user: User = Depends(verified_user),
     db: Session = Depends(get_db),
 ) -> PostCreatedResponse:
@@ -140,6 +146,9 @@ def add_post(
         content_warning=(content_warning or "").strip() or None,
         ai_label=_ai_label(ai_generated, media["ai_content_credentials"]),
         widget_id=widget_id,
+        reply_intent=reply_intent,
+        source_url=source_url,
+        source_quote=source_quote,
     )
     return _created_response(media, is_draft)
 

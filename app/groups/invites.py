@@ -26,6 +26,7 @@ from .access import (
     live_ban,
     locked_chat,
     member_count,
+    member_limit,
     member_of,
     now,
     tell_chat,
@@ -44,7 +45,6 @@ from .constants import (
     MAX_INVITED_AT_ONCE,
     MAX_LINK_USES,
     MAX_LINKS,
-    MAX_MEMBERS,
     MINOR_NEEDS_FRIEND,
     PENDING,
     REVIVE,
@@ -212,7 +212,7 @@ def _seat(
         return
     if rules_version != chat.rules_version:
         raise HTTPException(status_code=409, detail=RULES_CHANGED)
-    if member_count(chat.id, db) >= MAX_MEMBERS:
+    if member_count(chat.id, db) >= member_limit(chat):
         raise HTTPException(status_code=400, detail=CHAT_FULL)
     check_room(me, db)
     here = latest_message_id(chat.id, db)

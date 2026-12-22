@@ -270,6 +270,8 @@ def _build_single_response(
         edited_at=post.edited_at,
         content_warning=post.content_warning,
         ai_label=post.ai_label,
+        reply_intent=post.reply_intent,
+        reply_source=post.reply_source,
         community_note=shown_notes.get(post.id),
         zodiac_sign=post.user.zodiac_sign,
         automated=bool(post.user.is_automated),

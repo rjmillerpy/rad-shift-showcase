@@ -27,6 +27,8 @@ ACCEPTED = "accepted"
 DECLINED = "declined"
 
 MAX_MEMBERS = 250
+# A reading club (app/learning/clubs.py) is a small group chat about one post.
+CLUB_MAX_MEMBERS = 8
 MAX_CHATS = 100  # a person can be in
 NEW_CHATS_PER_DAY = 10
 MAX_NAME = 80
@@ -73,7 +75,7 @@ REPORT_CONTEXT = 20  # messages kept on each side of a reported one
 
 NOT_FOUND = "Chat not found"
 MESSAGE_NOT_FOUND = "Message not found"
-CHAT_FULL = f"This chat is full ({MAX_MEMBERS} people)"
+CHAT_FULL = "This chat is full"
 TOO_MANY_CHATS = f"You can be in up to {MAX_CHATS} chats"
 ADMINS_ONLY = "Only this chat's admins can do that"
 SITE_DECISION = "RadShift's moderators decided this, so it can be changed only by appealing to them"

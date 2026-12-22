@@ -89,9 +89,10 @@ def _seat_owner(me: User, chat: GroupChat, history: list[Segment], db: Session) 
 
 
 def create_chat(
-    me: User, name: str, rules: list[str], usernames: list[str], db: Session
+    me: User, name: str, rules: list[str], usernames: list[str], db: Session, **fields: int
 ) -> GroupChat:
-    chat = _new_chat(me, name, rules, db)
+    """A new chat with me as owner. fields: extra GroupChat columns (club_post_id)."""
+    chat = _new_chat(me, name, rules, db, **fields)
     _seat_owner(me, chat, [(chat.id, 0, None)], db)
     say(chat, f"{me.username} started the chat", db)
     invite_people(me, chat, usernames, db)

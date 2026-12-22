@@ -136,3 +136,14 @@ def test_persistence_failure_returns_safe_500(client, create_user, auth_header) 
     assert response.status_code == 500
     # User never sees the internal exception message (rule 10).
     assert response.json()["detail"] == ERROR_MESSAGE_PERSISTENCE
+
+
+def test_the_newer_options_round_trip(client, create_user, auth_header) -> None:
+    create_user(username="dressy")
+    headers = auth_header("dressy")
+    left = {**VALID_BODY["avatar"]["left"], "hair_color": "pink", "accessory": "cap"}
+    body = {"avatar": {"left": left, "right": VALID_BODY["avatar"]["right"]}}
+    assert (
+        client.put("/amble/avatar", headers=headers, json=body).json()["avatar"] == body["avatar"]
+    )
+    assert client.get("/amble/avatar", headers=headers).json()["avatar"] == body["avatar"]

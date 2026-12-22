@@ -30,6 +30,7 @@ _ALL_PREFIXES = [
     "/trends",
     "/health",
     "/notes",
+    "/learning",
     "/analytics",
 ]
 

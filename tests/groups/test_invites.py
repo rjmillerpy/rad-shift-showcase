@@ -99,7 +99,7 @@ class TestLinks:
             world.do("ben", method, f"/{chat}/links{path}", 403, **body)
 
     def test_a_full_chat(self, world, monkeypatch):
-        monkeypatch.setattr("app.groups.invites.MAX_MEMBERS", 1)
+        monkeypatch.setattr("app.groups.access.MAX_MEMBERS", 1)
         chat = world.chat("ann")
         token = _link(world, "ann", chat)["token"]
         world.do("ben", "POST", f"/join/{token}", 400, json={"rules_version": 1})

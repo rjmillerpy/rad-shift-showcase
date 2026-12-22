@@ -166,6 +166,7 @@ class ChatOut(FrozenModel):
     notify: str
     votes_open_to_members: bool
     older_messages_waiting: bool
+    club_post_id: int | None = None  # a reading club: the post it's about
 
 
 class Reaction(FrozenModel):

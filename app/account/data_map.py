@@ -95,6 +95,11 @@ PLACES: tuple[Place, ...] = (
     Place("widget_saves", "user_id", _E, "widgets they saved"),
     Place("widget_reviews", "user_id", _E, "their widget reviews"),
     Place("widget_data", "user_id", _E, "what their widgets stored"),
+    # Learning: private to them.
+    Place("recall_cards", "user_id", _E, "saves they asked to bring back, with their questions"),
+    Place("recall_answers", "user_id", _E, "how those questions went"),
+    Place("learning_calls", "user_id", _E, "their calls and how they turned out"),
+    Place("learning_settings", "user_id", _E, "their learning settings"),
     # Who they know.
     Place("followers", "follower_id", _E, "who they follow"),
     Place("followers", "followed_id", _E, "who follows them"),
