@@ -80,6 +80,9 @@ def test_a_chat_from_invitation_to_ban(api: httpx.Client, person: Person) -> Non
     shared = ann_page.get_by_role("log").get_by_text(text, exact=True)
     expect(shared).to_be_visible(timeout=LIVE_TIMEOUT_MS)
     with ann_page.expect_response(lambda r: "/posts/like/" in r.url and r.request.method == "POST"):
+        ann_page.get_by_role("log").get_by_role(
+            "button", name="more"
+        ).click()  # like sits under "more"
         ann_page.get_by_title("Like").click()
     assert api.get(f"/profile/{ben}").json()["posts"][0]["likes"] == 1
 

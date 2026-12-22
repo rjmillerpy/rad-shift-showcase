@@ -16,15 +16,16 @@ from e2e.helpers import latest_post_id, verification_token_for
 
 
 def _post_card(page: Page, text: str) -> Locator:
-    """The feed card containing `text`: its nearest ancestor with the
-    "Show/Hide interactions" toggle (action buttons are collapsed by default)."""
+    """The feed card containing `text`: its nearest ancestor holding the
+    post's toolbar (react / reply / save / more)."""
     return page.get_by_text(text, exact=True).locator(
-        "xpath=ancestor::article[.//button[contains(., 'interactions')]][1]"
+        "xpath=ancestor::article[.//*[@aria-label='post actions']][1]"
     )
 
 
 def _open_actions(card: Locator) -> None:
-    card.get_by_role("button", name="Show interactions").click()
+    """Like and the other counts sit under the toolbar's "more"."""
+    card.get_by_role("button", name="more").click()
 
 
 def _like_count(card: Locator) -> Locator:
@@ -72,7 +73,7 @@ def test_signup_verify_login_post_and_like(page: Page, new_user: dict) -> None:
     card = _post_card(page, text)
     expect(card).to_be_visible()
     _open_actions(card)
-    expect(_like_count(card)).to_have_text("0")
+    expect(_like_count(card)).to_have_count(0)  # a count of zero isn't shown
 
     # ── Like it, and check the like survives a reload (i.e. hit Postgres) ─
     with page.expect_response(
@@ -98,8 +99,11 @@ def test_saving_a_post_downloads_its_picture(
     page.goto("/login")
     page.evaluate("t => localStorage.setItem('token', t)", verified_user["access_token"])
     page.goto(f"/post/{latest_post_id(verified_user['username'])}")
+    page.get_by_role("button", name="save", exact=True).click()  # opens the save choices
     with page.expect_download() as download:
-        page.get_by_title("Save (and download media/screenshot)").click()
+        page.get_by_role("region", name="save this post").get_by_role(
+            "button", name="save just your private list"
+        ).click()
     picture = Image.open(download.value.path())
     assert picture.format == "PNG"
     assert picture.width > 300 and picture.height > 100
