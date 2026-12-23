@@ -45,6 +45,21 @@ FEED_MODES = frozenset(
 class EventType(StrEnum):
     PAGE_VIEW = "page_view"
     ENGAGEMENT = "engagement"
+    MOMENT = "moment"
+
+
+class Moment(StrEnum):
+    """A reading moment the frontend reports (thinking-first: time well spent, not just clicks).
+
+    A long read opened and finished gives reading completion; a stopping point
+    reached and what the reader chose there gives intentional sessions.
+    """
+
+    READ_OPENED = "read_opened"
+    READ_FINISHED = "read_finished"
+    STOP_REACHED = "stop_reached"
+    STOP_LEFT = "stop_left"  # left or switched modes at the stopping point
+    STOP_MORE = "stop_more"  # asked for more
 
 
 class ContentSource(StrEnum):

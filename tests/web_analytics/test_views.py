@@ -97,3 +97,44 @@ class TestEngagements:
         db_session.commit()
         client.post(f"/posts/like/{post.id}", headers={**reader, "x-feed-mode": "agora"})
         assert self._engagements(db_session)[0][2] == "scraped"
+
+
+def _moments(client, body, headers=BROWSER):
+    return client.post(
+        "/analytics/moments", content=body, headers={**headers, "content-type": "text/plain"}
+    )
+
+
+class TestMoments:
+    def test_a_beacon_records_its_moments_and_modes(self, client, db_session):
+        body = {"moments": [{"moment": "read_opened", "mode": "chronicle"},
+                            {"moment": "stop_left", "mode": "nowhere"}]}  # fmt: skip
+        assert _moments(client, json.dumps(body)).json() == {"accepted": 2}
+        rows = [
+            (e.event_type, e.action, e.mode, e.post_id, e.path)
+            for e in db_session.query(AnalyticsEvent).order_by(AnalyticsEvent.id)
+        ]
+        assert rows == [
+            ("moment", "read_opened", "chronicle", None, None),
+            ("moment", "stop_left", None, None, None),
+        ]
+
+    @pytest.mark.parametrize(
+        "body",
+        [
+            "nope",
+            '{"moments": []}',
+            '{"moments": [{"moment": "liked"}]}',
+            json.dumps({"moments": [{"moment": "read_opened"}] * 26}),
+        ],  # fmt: skip
+    )
+    def test_bad_batches_are_refused(self, client, body):
+        assert _moments(client, body).status_code == 422
+
+    def test_an_oversized_body_is_refused(self, client):
+        assert _moments(client, "x" * 20_000).status_code == 413
+
+    def test_bots_are_accepted_but_not_counted(self, client, db_session):
+        body = json.dumps({"moments": [{"moment": "stop_reached"}]})
+        assert _moments(client, body, {"user-agent": "curl/8"}).json() == {"accepted": 0}
+        assert db_session.query(AnalyticsEvent).count() == 0

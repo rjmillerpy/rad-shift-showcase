@@ -69,6 +69,28 @@ def record_page_views(paths: Iterable[str], client: Client, db: Session) -> int:
     return len(events)
 
 
+def record_moments(moments: Iterable[tuple[str, str | None]], client: Client, db: Session) -> int:
+    """Store reading moments (action, feed mode); returns how many were kept."""
+    if client.is_bot:
+        return 0
+    now = int(time.time())
+    visitor = _visitor(client, now, db)
+    events = [
+        AnalyticsEvent(
+            occurred_at=now,
+            day=now // DAY_SECONDS,
+            visitor=visitor,
+            event_type=EventType.MOMENT.value,
+            mode=mode if mode in FEED_MODES else None,
+            action=action,
+        )
+        for action, mode in moments
+    ]
+    db.add_all(events)
+    db.commit()
+    return len(events)
+
+
 def record_engagement(
     action: str, post: PostModel, mode: str | None, client: Client, db: Session
 ) -> None:

@@ -109,3 +109,25 @@ def test_older_events_are_outside_the_range(db_session):
     _event(db_session, DAY - 1, "old")
     db_session.commit()
     assert traffic_since(DAY * DAY_SECONDS, db_session).days == []
+
+
+def test_reading_completion_and_choices_at_the_stopping_point(db_session):
+    for action, n in [("read_opened", 4), ("read_finished", 3), ("stop_reached", 5),
+                      ("stop_left", 2), ("stop_more", 3)]:  # fmt: skip
+        for _ in range(n):
+            _event(db_session, DAY, "a", kind="moment", path=None, action=action)
+    _event(db_session, DAY - 1, "a", kind="moment", path=None, action="read_finished")
+    db_session.commit()
+
+    traffic = traffic_since(DAY * DAY_SECONDS, db_session)
+
+    assert traffic.reading == {"opened": 4, "finished": 3, "completion_rate": 0.75}
+    assert traffic.stops == {"reached": 5, "left": 2, "more": 3, "left_rate": 0.4}
+    # Moments aren't page views or engagements.
+    assert traffic.days == [] and traffic.by_mode == []
+
+
+def test_no_moments_means_no_rates(db_session):
+    traffic = traffic_since(DAY * DAY_SECONDS, db_session)
+    assert traffic.reading == {"opened": 0, "finished": 0, "completion_rate": None}
+    assert traffic.stops["left_rate"] is None

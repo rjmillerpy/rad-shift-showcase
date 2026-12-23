@@ -4,6 +4,10 @@ Phase 3's gate: "engagement per feed mode and per content source is visible
 on a dashboard". A mode's engagement rate is its engagements per page view,
 so a mode with few readers who engage a lot stands out from a busy one
 nobody interacts with.
+
+Thinking-first's gate puts time well spent beside those figures: reading
+completion (long reads finished per long read opened) and intentional
+sessions (stopping points where the reader chose to leave, not to go on).
 """
 
 from dataclasses import dataclass
@@ -11,7 +15,7 @@ from dataclasses import dataclass
 from sqlalchemy import distinct, func
 from sqlalchemy.orm import Session
 
-from .constants import DAY_SECONDS, EventType
+from .constants import DAY_SECONDS, EventType, Moment
 from .models import AnalyticsEvent
 
 TOP_PAGES = 10
@@ -23,6 +27,8 @@ class Traffic:
     top_pages: list[dict]  # path, views
     by_mode: list[dict]  # mode, views, visitors, engagements, engagement_rate
     by_source: list[dict]  # source, engagements, posts
+    reading: dict  # opened, finished, completion_rate
+    stops: dict  # reached, left, more, left_rate
 
 
 def traffic_since(since_unix: int, db: Session) -> Traffic:
@@ -33,12 +39,40 @@ def traffic_since(since_unix: int, db: Session) -> Traffic:
     engagements = db.query(AnalyticsEvent).filter(
         AnalyticsEvent.day >= first_day, AnalyticsEvent.event_type == EventType.ENGAGEMENT.value
     )
+    rows = (
+        db.query(AnalyticsEvent.action, func.count(AnalyticsEvent.id))
+        .filter(
+            AnalyticsEvent.day >= first_day, AnalyticsEvent.event_type == EventType.MOMENT.value
+        )
+        .group_by(AnalyticsEvent.action)
+        .all()
+    )
+    moments = {action: n for action, n in rows if action}
     return Traffic(
         days=_days(views),
         top_pages=_top_pages(views),
         by_mode=_by_mode(views, engagements),
         by_source=_by_source(engagements),
+        reading=_reading(moments),
+        stops=_stops(moments),
     )
+
+
+def _rate(part: int, whole: int) -> float | None:
+    return round(part / whole, 3) if whole else None
+
+
+def _reading(moments: dict[str, int]) -> dict:
+    opened = moments.get(Moment.READ_OPENED.value, 0)
+    finished = moments.get(Moment.READ_FINISHED.value, 0)
+    return {"opened": opened, "finished": finished, "completion_rate": _rate(finished, opened)}
+
+
+def _stops(moments: dict[str, int]) -> dict:
+    reached = moments.get(Moment.STOP_REACHED.value, 0)
+    left = moments.get(Moment.STOP_LEFT.value, 0)
+    more = moments.get(Moment.STOP_MORE.value, 0)
+    return {"reached": reached, "left": left, "more": more, "left_rate": _rate(left, reached)}
 
 
 def _days(views) -> list[dict]:
