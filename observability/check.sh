@@ -9,9 +9,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Alertmanager depends on Mailpit, which lives in compose.yaml (the base
+# stack, which needs a .env). A placeholder makes this file a valid project on
+# its own; it never starts, as every tool below runs with --no-deps.
+stub=$(mktemp --suffix=.yaml)
+printf 'services:\n  mailpit:\n    image: busybox\n' > "$stub"
+
 # A project of its own, removed at the end with the volumes `run` creates.
-compose() { docker compose -p radshift-check -f compose.observability.yaml "$@"; }
-trap 'compose down -v > /dev/null 2>&1 || true' EXIT
+compose() { docker compose -p radshift-check -f compose.observability.yaml -f "$stub" "$@"; }
+trap 'compose down -v > /dev/null 2>&1 || true; rm -f "$stub"' EXIT
 
 run() {
   local service=$1 entrypoint=$2
