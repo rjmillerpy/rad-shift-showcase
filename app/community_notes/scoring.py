@@ -70,6 +70,20 @@ def score_notes(ratings: Iterable[Rating]) -> dict[int, NoteScore]:
     }
 
 
+def agreement_axis(
+    ratings: Iterable[Rating], epochs: int = EPOCHS
+) -> tuple[dict[int, float], dict[int, float]]:
+    """Raters' and rated things' places on the main axis people split along.
+
+    The same fit as notes, for any agree/disagree data (app/learning/other_side.py
+    feeds it reader→author agreement). Opposite signs: usually on opposite sides.
+    """
+    params = _fit(list(ratings), epochs)
+    if params is None:
+        return {}, {}
+    return params.rater_factor, params.note_factor
+
+
 def _helpful_sides(
     ratings: list[Rating], rater_factor: dict[int, float]
 ) -> dict[int, tuple[int, int]]:
@@ -99,7 +113,7 @@ def _score(
     return NoteScore(status, round(intercept, 4), round(factor, 4))
 
 
-def _fit(ratings: list[Rating]) -> "_Params | None":
+def _fit(ratings: list[Rating], epochs: int = EPOCHS) -> "_Params | None":
     """Note intercepts and factors that minimise squared error plus regularisation.
 
     Full-batch gradient descent. Each parameter's step is divided by how many
@@ -120,7 +134,7 @@ def _fit(ratings: list[Rating]) -> "_Params | None":
         rater_factor={r: rng.uniform(-1, 1) * INITIAL_FACTOR_SCALE for r in raters},
         note_factor={n: rng.uniform(-1, 1) * INITIAL_FACTOR_SCALE for n in notes},
     )
-    for _ in range(EPOCHS):
+    for _ in range(epochs):
         _step(params, ratings, rater_counts, note_counts)
     return params
 

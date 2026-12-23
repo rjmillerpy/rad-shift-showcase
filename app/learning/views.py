@@ -10,8 +10,10 @@ from app.common.deps import verified_user
 from . import calls as call_service
 from . import recall
 from .clubs import my_clubs, start_club
+from .group_views import groups_router
 from .library import library
 from .looking_back import looking_back
+from .picks_views import picks_router
 from .schema import (
     AnswerRequest,
     AnswerResponse,
@@ -149,3 +151,8 @@ def list_clubs(
     db: Session = Depends(get_db),
 ) -> ClubsResponse:
     return ClubsResponse(clubs=my_clubs(user, db, post_id=post_id))
+
+
+# This month and the board, in group chats (Phase 4).
+learning_router.include_router(groups_router)
+learning_router.include_router(picks_router)

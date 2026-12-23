@@ -79,3 +79,50 @@ CARD_NOT_FOUND = "Card not found"
 CALL_NOT_FOUND = "Call not found"
 DUE_OUT_OF_RANGE = "Pick a date in the next two years"
 TOO_MANY_CALLS = f"You have {MAX_OPEN_CALLS} open calls. Settle some first"
+
+# --- This month (learning groups) and the board (Phase 4 slice 1) ---
+MAX_MONTH_TITLE = 80
+MAX_MONTH_BLURB = 200
+MAX_BIT_PROMPT = 200
+MAX_URL = 500
+MAX_LINK_LABEL = 80
+# Open suggestions one member may have at once.
+MAX_OPEN_SUGGESTIONS = 3
+EARLIER_MONTHS_SHOWN = 12
+MAX_BOARD_QUESTION = 120
+MAX_PIN_TITLE = 120
+MAX_PIN_QUOTE = 300
+MAX_PIN_NOTE = 200
+MAX_STRING_NOTE = 120
+# Shown for a pin, bit or string whose author's account is gone.
+SOMEONE = "someone"
+
+
+class PinKind(StrEnum):
+    CLAIM = "claim"
+    SOURCE = "source"
+
+
+class Stance(StrEnum):
+    BACKS = "backs"
+    CUTS = "cuts"  # cuts against it
+
+
+# --- Might be your thing (personal picks, Phase 4 slice 2) ---
+# "something else" goes this far for each slot in a day.
+MAX_PICK_SKIP = 5
+PAST_PICK_DAYS = 30
+# A liked tag makes items carrying it this much more likely each day.
+LIKED_TAG_WEIGHT = 3
+
+# --- From the other side (Phase 4 slice 2) ---
+OTHER_SIDE_RECENT_DAYS = 14
+OTHER_SIDE_MIN_CHARS = 200
+OTHER_SIDE_FEWER_DAYS = 30
+# Fit on at most this many recent reader-author pairs (the scorer is O(pairs × epochs)).
+OTHER_SIDE_MAX_PAIRS = 5000
+OTHER_SIDE_EPOCHS = 400
+# Both sides of the axis must be this far from the middle to count as "other side".
+OTHER_SIDE_MIN_FACTOR = 0.15
+# Readers need this many agreement signals before the axis says anything about them.
+OTHER_SIDE_MIN_SIGNALS = 5
