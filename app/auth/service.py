@@ -86,7 +86,7 @@ def register_user(data: SignupData, db: Session) -> tuple[bool, str]:
 
     error = _validate_credentials(username, password, email)
     if not error:
-        # Asked here too, not only by the form: the site is for people 13 and up.
+        # Asked here too, not only by the form: the site is for people 14 and up.
         error = birthdate_problem(data.birthdate) if data.birthdate else BIRTHDATE_REQUIRED
     if error:
         return False, error

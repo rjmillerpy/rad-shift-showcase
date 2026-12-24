@@ -1,4 +1,4 @@
-"""Birthdates: 13+ to join, shown only as a range, set once."""
+"""Birthdates: 14+ to join, shown only as a range, set once."""
 
 from datetime import date
 
@@ -38,25 +38,32 @@ def test_problems():
 
 
 def test_ranges_and_adulthood():
-    assert age_range(date(2010, 1, 1), TODAY) == "13–17"
+    assert age_range(date(2010, 1, 1), TODAY) == "14–17"
     assert age_range(date(1999, 6, 1), TODAY) == "25–30"
     assert age_range(date(1950, 1, 1), TODAY) == "66+"
     assert age_range(None) is None
     assert is_adult(date(2008, 12, 13), TODAY) and not is_adult(date(2008, 12, 14), TODAY)
 
 
-def test_signup_refuses_under_13(client):
-    young = date.today().replace(year=date.today().year - 12)
-    resp = client.post(
-        "/auth/signup",
-        json={
-            "username": "kiddo",
-            "password": "password123!A",
-            "email": "k@x.com",
-            "birthdate": young.isoformat(),
-        },
+def _signup(client, name, years_old):
+    today = date.today()
+    born = today.replace(
+        year=today.year - years_old, day=min(today.day, 28) if today.month == 2 else today.day
     )
-    assert resp.status_code == 400 and resp.json()["detail"] == TOO_YOUNG
+    body = {
+        "username": name,
+        "password": "password123!A",
+        "email": f"{name}@x.com",
+        "birthdate": born.isoformat(),
+    }
+    return client.post("/auth/signup", json=body)
+
+
+def test_signup_refuses_13_year_olds_and_admits_14_year_olds(client):
+    young = _signup(client, "kiddo", 13)
+    assert young.status_code == 400 and young.json()["detail"] == TOO_YOUNG
+    assert "14" in TOO_YOUNG
+    assert _signup(client, "teen", 14).status_code < 400
 
 
 def test_signup_refuses_a_missing_birthdate(client):

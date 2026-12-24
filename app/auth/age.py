@@ -1,6 +1,7 @@
 """Ages from birthdates.
 
-RadShift is for people 13 and up (COPPA: no accounts for younger children),
+RadShift is for people 14 and up (owner's call 2026-12-24; COPPA alone would
+allow 13),
 and anything that puts you with strangers needs 18+ (decided 2026-12-13).
 A typed birthdate is a claim, not proof: features with strangers will also
 need an age check before launch. Ages are shown as ranges, never exactly.
@@ -8,13 +9,13 @@ need an age check before launch. Ages are shown as ranges, never exactly.
 
 from datetime import UTC, date, datetime
 
-MIN_SIGNUP_AGE = 13
+MIN_SIGNUP_AGE = 14
 ADULT_AGE = 18
 OLDEST_AGE = 120
-AGE_RANGES = ((13, 17), (18, 24), (25, 30), (31, 40), (41, 50), (51, 65), (66, OLDEST_AGE))
+AGE_RANGES = ((14, 17), (18, 24), (25, 30), (31, 40), (41, 50), (51, 65), (66, OLDEST_AGE))
 
 TOO_YOUNG = f"You must be {MIN_SIGNUP_AGE} or older to use RadShift"
-BIRTHDATE_REQUIRED = "Enter your birthdate: RadShift is for people 13 and over"
+BIRTHDATE_REQUIRED = f"Enter your birthdate: RadShift is for people {MIN_SIGNUP_AGE} and over"
 NOT_A_BIRTHDATE = "That isn't a real birthdate"
 
 
