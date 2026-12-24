@@ -44,7 +44,8 @@ def list_chats(me: User = Depends(required_user), db: Session = Depends(get_db))
 def start_chat(
     body: ChatIn, me: User = Depends(verified_user), db: Session = Depends(get_db)
 ) -> ChatOut:
-    return _out(me, chats.create_chat(me, body.name, body.rules, body.usernames, db).id, db)
+    made = chats.create_chat(me, body.name, body.rules, body.usernames, db, announce=body.announce)
+    return _out(me, made.id, db)
 
 
 @router.get("/ended")

@@ -8,8 +8,17 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.blocks.service import blocked_either_way
 
-from .access import active_members, segments
-from .constants import ACTIVE, KIND_POST, KIND_SYSTEM, MAX_CHATS, VOTE_MIN_MEMBERS
+from .access import active_members, member_count, segments
+from .announce import is_announce, poster_ids
+from .constants import (
+    ACTIVE,
+    KIND_POST,
+    KIND_SYSTEM,
+    MAX_CHATS,
+    ROLE_MEMBER,
+    STAFF_SHOWN,
+    VOTE_MIN_MEMBERS,
+)
 from .messages import QUOTE_CHARS, _state
 from .models import GroupChat, GroupMember, GroupMessage
 from .rules import current_rules
@@ -108,8 +117,22 @@ def _preview(
     return f"{name}: {words}"[:QUOTE_CHARS]
 
 
-def chat_out(me: User, chat: GroupChat, member: GroupMember, db: Session) -> dict[str, Any]:
+def _shown(me: User, chat: GroupChat, db: Session) -> tuple[list[GroupMember], set[int], int]:
+    """Who is listed with the chat, the posters, and how many people are in it."""
     members = active_members(chat.id, db)
+    posters = poster_ids(chat.id, db)
+    if is_announce(chat):
+        members = [
+            m
+            for m in members
+            if m.role != ROLE_MEMBER or m.user_id in posters or m.user_id == me.id
+        ][:STAFF_SHOWN]
+        return members, posters, member_count(chat.id, db)
+    return members, posters, len(members)
+
+
+def chat_out(me: User, chat: GroupChat, member: GroupMember, db: Session) -> dict[str, Any]:
+    members, posters, count = _shown(me, chat, db)
     users = {int(u.id): u for u in db.query(User).filter(User.id.in_([m.user_id for m in members]))}
     hidden = blocked_either_way(int(me.id), db)
     people = [
@@ -118,6 +141,7 @@ def chat_out(me: User, chat: GroupChat, member: GroupMember, db: Session) -> dic
             "profile_picture_url": users[m.user_id].profile_picture_url,
             "role": m.role,
             "muted_until": m.muted_until,
+            "poster": m.user_id in posters,
             # Receipts are opt-in and mutual: you see others' only while you share yours.
             "read_up_to": m.last_read_id
             if member.show_receipts and m.show_receipts and m.user_id not in hidden
@@ -138,7 +162,10 @@ def chat_out(me: User, chat: GroupChat, member: GroupMember, db: Session) -> dic
         "mute_rule": member.mute_rule,
         "show_receipts": member.show_receipts,
         "notify": member.notify,
-        "votes_open_to_members": len(people) > VOTE_MIN_MEMBERS,
+        "votes_open_to_members": count > VOTE_MIN_MEMBERS,
+        "kind": chat.kind or "group",
+        "member_count": count,
+        "i_post": int(me.id) in posters,
         "club_post_id": chat.club_post_id,
         "older_messages_waiting": bool(
             chat.revived_after is not None

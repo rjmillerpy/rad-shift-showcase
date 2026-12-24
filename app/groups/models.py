@@ -31,6 +31,8 @@ class GroupChat(Base):
     club_post_id: Mapped[int | None] = mapped_column(
         Integer, ForeignKey("posts.id", ondelete="SET NULL"), index=True
     )
+    # None: an ordinary group; "announce": named posters, everyone else reads and replies in threads.
+    kind: Mapped[str | None] = mapped_column(String(10))
 
 
 class GroupRules(Base):
@@ -74,7 +76,10 @@ class GroupMember(Base):
 
 class GroupMessage(Base):
     __tablename__ = "group_messages"
-    __table_args__ = (Index("ix_group_messages_chat_id_id", "chat_id", "id"),)
+    __table_args__ = (
+        Index("ix_group_messages_chat_id_id", "chat_id", "id"),
+        Index("ix_group_messages_chat_channel_id", "chat_id", "channel_id", "id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"))
@@ -94,6 +99,14 @@ class GroupMessage(Base):
     removed_rule: Mapped[str | None] = mapped_column(String(260))
     # A RadShift moderator removed it: this chat\'s admins can\'t put it back.
     removed_by_site: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Null: main chat. A thread reply carries its root's channel too.
+    channel_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("group_channels.id", ondelete="SET NULL")
+    )
+    # The message this one answers inside a thread (one level deep).
+    thread_of: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("group_messages.id", ondelete="SET NULL"), index=True
+    )
 
 
 class GroupReaction(Base):
@@ -210,3 +223,149 @@ class GroupAction(Base):
     rule: Mapped[str | None] = mapped_column(String(260))
     detail: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[int] = mapped_column(Integer)
+
+
+class GroupTools(Base):
+    """Optional chat tools, all off until an owner or admin turns one on (slice 2)."""
+
+    __tablename__ = "group_tools"
+
+    chat_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey(CHATS, ondelete="CASCADE"), primary_key=True
+    )
+    channels: Mapped[bool] = mapped_column(Boolean, default=False)
+    threads: Mapped[bool] = mapped_column(Boolean, default=False)
+    polls_events: Mapped[bool] = mapped_column(Boolean, default=False)
+    pins: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class GroupChannel(Base):
+    """A named part of a chat. Main chat is no row: messages with no channel."""
+
+    __tablename__ = "group_channels"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    position: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+    created_at: Mapped[int] = mapped_column(Integer)
+    archived_at: Mapped[int | None] = mapped_column(Integer)  # read-only, kept, restorable
+
+
+class GroupSlowMode(Base):
+    """One wait between sends, per person, in main chat (channel 0) or one channel."""
+
+    __tablename__ = "group_slow_modes"
+    __table_args__ = (UniqueConstraint("chat_id", "channel_key", name="uq_group_slow_mode"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"))
+    channel_key: Mapped[int] = mapped_column(Integer)  # 0: main chat
+    seconds: Mapped[int] = mapped_column(Integer)
+    until: Mapped[int | None] = mapped_column(Integer)  # null: kept on until turned off
+    rule: Mapped[str] = mapped_column(String(260))
+    set_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+
+
+class GroupPin(Base):
+    __tablename__ = "group_pins"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    message_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_messages.id", ondelete="CASCADE"), unique=True
+    )
+    pinned_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+    created_at: Mapped[int] = mapped_column(Integer)
+
+
+class GroupThread(Base):
+    """A thread exists once its first reply does; admins can close it under a rule."""
+
+    __tablename__ = "group_threads"
+
+    root_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    replies: Mapped[int] = mapped_column(Integer, default=0)
+    last_reply_at: Mapped[int | None] = mapped_column(Integer)
+    closed_at: Mapped[int | None] = mapped_column(Integer)
+    closed_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+    closed_rule: Mapped[str | None] = mapped_column(String(260))
+    # In an announcement chat a poster opens the thread before anyone can reply.
+    opened_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+
+
+class GroupPoll(Base):
+    """A casual chat poll: secret ballots, results only once it closes. Never a moderation vote."""
+
+    __tablename__ = "group_polls"
+
+    message_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    options: Mapped[list] = mapped_column(JSON)  # frozen once posted
+    closes_at: Mapped[int] = mapped_column(Integer)
+    cancelled_at: Mapped[int | None] = mapped_column(Integer)
+
+
+class GroupPollBallot(Base):
+    __tablename__ = "group_poll_ballots"
+    __table_args__ = (UniqueConstraint("poll_id", "user_id", name="uq_group_poll_ballot"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    poll_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_polls.message_id", ondelete="CASCADE")
+    )
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey(USERS, ondelete="CASCADE"), index=True)
+    choice: Mapped[int] = mapped_column(Integer)
+
+
+class GroupEvent(Base):
+    """An event card: one instant, shown in each reader's own time zone."""
+
+    __tablename__ = "group_events"
+
+    message_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(80))
+    starts_at: Mapped[int] = mapped_column(Integer)
+    ends_at: Mapped[int] = mapped_column(Integer)
+    time_zone: Mapped[str] = mapped_column(String(64))  # the host's, e.g. America/Chicago
+    location: Mapped[str | None] = mapped_column(String(120))
+    changed_at: Mapped[int | None] = mapped_column(Integer)
+    change_note: Mapped[str | None] = mapped_column(String(200))
+    cancelled_at: Mapped[int | None] = mapped_column(Integer)
+
+
+class GroupRsvp(Base):
+    """Private: only the person sees their answer; the host sees totals at most."""
+
+    __tablename__ = "group_rsvps"
+    __table_args__ = (UniqueConstraint("event_id", "user_id", name="uq_group_rsvp"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    event_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("group_events.message_id", ondelete="CASCADE")
+    )
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey(USERS, ondelete="CASCADE"), index=True)
+    answer: Mapped[str] = mapped_column(String(8))  # going, maybe, cant
+    reconfirm: Mapped[bool] = mapped_column(Boolean, default=False)  # the event changed since
+
+
+class GroupPoster(Base):
+    """Someone the owner named as able to post in an announcement chat."""
+
+    __tablename__ = "group_posters"
+    __table_args__ = (UniqueConstraint("chat_id", "user_id", name="uq_group_poster"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(Integer, ForeignKey(USERS, ondelete="CASCADE"), index=True)
+    granted_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+    granted_at: Mapped[int] = mapped_column(Integer)

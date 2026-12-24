@@ -14,9 +14,12 @@ router = APIRouter()
 
 @router.get("/{chat_id}/messages")
 def list_messages(
-    before: int | None = Query(None, ge=1), at: Seat = Depends(seat)
+    before: int | None = Query(None, ge=1),
+    channel: int | None = Query(None, ge=0),
+    thread: int | None = Query(None, ge=1),
+    at: Seat = Depends(seat),
 ) -> MessagesResponse:
-    page, has_more = messages.page(at.me, at.chat, at.member, before, at.db)
+    page, has_more = messages.page(at.me, at.chat, at.member, before, at.db, channel, thread)
     return MessagesResponse.model_validate({"messages": page, "has_more": has_more})
 
 
@@ -25,11 +28,15 @@ def send_message(
     text: str | None = Form(None, max_length=MAX_TEXT),
     post_id: int | None = Form(None),
     reply_to: int | None = Form(None),
+    channel_id: int | None = Form(None, ge=0),
+    thread_of: int | None = Form(None, ge=1),
     image: UploadFile | None = File(None),
     at: Seat = Depends(verified_seat),
 ) -> SentResponse:
     picture = image if image is not None and image.filename else None
-    sent = messages.send(at.me, at.chat, at.member, text, picture, post_id, reply_to, at.db)
+    sent = messages.send(
+        at.me, at.chat, at.member, text, picture, post_id, reply_to, at.db, channel_id, thread_of
+    )
     return SentResponse(id=sent.id)
 
 

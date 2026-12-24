@@ -29,6 +29,7 @@ KINDS = (
     "message_request",
     "chat_invite",
     "chat_mention",
+    "chat_event",  # an event you answered changed time or place: check your answer
 )
 # What a moderator or a chat's admins did to you. Always delivered, whoever
 # has blocked whom: nobody is acted on without being told (app/moderation).

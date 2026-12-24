@@ -5,6 +5,7 @@ import unicodedata
 from typing import Any
 
 from fastapi import HTTPException, UploadFile
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.auth.models import User
@@ -16,6 +17,7 @@ from app.profile.service import store_public_image
 from app.realtime.bus import publish
 
 from .access import active_members, can_see, now, segments, tell_chat, until_text, visible
+from .announce import check_reply, is_announce, need_poster
 from .constants import (
     IMAGE_S3_KEY_PREFIX,
     KIND_POST,
@@ -26,7 +28,9 @@ from .constants import (
     MESSAGE_NOT_FOUND,
     PAGE,
 )
-from .models import GroupChat, GroupMember, GroupMessage, GroupReaction
+from .gathering_out import extras
+from .models import GroupChat, GroupMember, GroupMessage, GroupReaction, GroupThread
+from .tools import check_slow, counted_reply, need_tool, thread_root, threads_for, writable_channel
 
 QUOTE_CHARS = 120
 _EMOJI_CATEGORIES = {"So", "Sk", "Mn", "Me", "Cf"}
@@ -56,6 +60,14 @@ def _check_post(post_id: int, db: Session) -> None:
         raise HTTPException(status_code=404, detail="Post not found")
 
 
+def check_muted(member: GroupMember) -> None:
+    if member.muted_until is not None and member.muted_until > now():
+        raise HTTPException(
+            status_code=403,
+            detail=f"You're muted here {until_text(member.muted_until)}. The rule: {member.mute_rule}",
+        )
+
+
 def send(
     me: User,
     chat: GroupChat,
@@ -65,12 +77,10 @@ def send(
     post_id: int | None,
     reply_to: int | None,
     db: Session,
+    channel_id: int | None = None,
+    thread_of: int | None = None,
 ) -> GroupMessage:
-    if member.muted_until is not None and member.muted_until > now():
-        raise HTTPException(
-            status_code=403,
-            detail=f"You're muted here {until_text(member.muted_until)}. The rule: {member.mute_rule}",
-        )
+    check_muted(member)
     text = (text or "").strip() or None
     if text is None and image is None and post_id is None:
         raise HTTPException(status_code=400, detail="Write something, or add a picture or a post")
@@ -78,7 +88,14 @@ def send(
         raise HTTPException(status_code=400, detail=f"Up to {MAX_TEXT} characters")
     if post_id is not None:
         _check_post(post_id, db)
+    if thread_of is None:
+        need_poster(chat, me, db)
+    root = _thread_for_reply(chat, member, thread_of, db) if thread_of is not None else None
+    channel = root.channel_id if root is not None else writable_channel(chat, channel_id, db)
+    check_slow(chat.id, int(me.id), channel, db)
     quoted = seen_message(chat, member, reply_to, db) if reply_to is not None else None
+    if quoted is not None and quoted.thread_of != (root.id if root is not None else None):
+        quoted = None  # a quote stays within its own conversation
     message = GroupMessage(
         chat_id=chat.id,
         sender_id=me.id,
@@ -88,15 +105,34 @@ def send(
         post_id=post_id,
         reply_to=quoted.id if quoted is not None else None,
         created_at=now(),
+        channel_id=channel,
+        thread_of=root.id if root is not None else None,
     )
     db.add(message)
     db.flush()
+    if root is not None:
+        counted_reply(root, db)
     chat.last_message_at = message.created_at
     member.last_read_id = message.id
     _notify_mentions(me, chat, text or "", quoted, db)
     tell_chat(chat.id, db)
     db.commit()
     return message
+
+
+def _thread_for_reply(
+    chat: GroupChat, member: GroupMember, root_id: int, db: Session
+) -> GroupMessage:
+    if not is_announce(chat):  # there a poster opening the thread is the switch
+        need_tool(chat.id, "threads", db)
+    root = thread_root(chat, member, root_id, db)
+    thread = db.get(GroupThread, root.id)
+    check_reply(chat, thread)
+    if thread is not None and thread.closed_at is not None:
+        raise HTTPException(status_code=403, detail=f"This thread is closed. {thread.closed_rule}")
+    if root.channel_id is not None:
+        writable_channel(chat, root.channel_id, db)  # not in an archived channel
+    return root
 
 
 def mentions(text: str, username: str) -> bool:
@@ -168,17 +204,32 @@ def react(
     db.commit()
 
 
+def _where(chat: GroupChat, channel_id: int | None, thread_of: int | None) -> Any:
+    """Main chat, one channel, or one thread. History from before a fork reads as main chat."""
+    if thread_of is not None:
+        return GroupMessage.thread_of == thread_of
+    top = GroupMessage.thread_of.is_(None)
+    if channel_id:
+        return and_(top, GroupMessage.channel_id == channel_id, GroupMessage.chat_id == chat.id)
+    return and_(top, or_(GroupMessage.channel_id.is_(None), GroupMessage.chat_id != chat.id))
+
+
 def page(
-    me: User, chat: GroupChat, member: GroupMember, before: int | None, db: Session
-) -> tuple[list[dict], bool]:
+    me: User, chat: GroupChat, member: GroupMember, before: int | None, db: Session,
+    channel_id: int | None = None, thread_of: int | None = None,
+) -> tuple[list[dict], bool]:  # fmt: skip
     """Newest messages (or those before `before`), oldest first; opening the newest marks them read."""
-    query = db.query(GroupMessage).filter(visible(segments(chat, member, db)))
+    if thread_of is not None:
+        thread_root(chat, member, thread_of, db)
+    query = db.query(GroupMessage).filter(
+        visible(segments(chat, member, db)), _where(chat, channel_id, thread_of)
+    )
     if before is not None:
         query = query.filter(GroupMessage.id < before)
     rows = query.order_by(GroupMessage.id.desc()).limit(PAGE + 1).all()
     has_more = len(rows) > PAGE
     rows = rows[:PAGE]
-    if before is None and rows and rows[0].id > member.last_read_id:
+    if before is None and thread_of is None and rows and rows[0].id > member.last_read_id:
         member.last_read_id = rows[0].id
         if member.show_receipts:
             tell_chat(chat.id, db)
@@ -240,6 +291,8 @@ def messages_out(
     users = {int(u.id): u for u in db.query(User).filter(User.id.in_(people)).all()}
     posts = _posts(me, [m for m in rows if _state(m, hidden) == "ok"], db)
     reactions = _reactions(me, [m.id for m in rows], hidden, db)
+    threads = threads_for([m.id for m in rows if m.thread_of is None], db)
+    more = extras(int(me.id), [m for m in rows if _state(m, hidden) == "ok"], db)
 
     def quote(message_id: int | None) -> dict | None:
         original = quoted.get(message_id or 0)
@@ -275,6 +328,11 @@ def messages_out(
                 "reply_to": quote(m.reply_to) if shown else None,
                 "reactions": reactions.get(m.id, []) if shown else [],
                 "mentions_me": shown and mentions(m.text or "", str(me.username)),
+                "channel_id": m.channel_id if m.chat_id == chat.id else None,
+                "thread_of": m.thread_of,
+                "thread": threads.get(m.id),
+                "poll": more.get(m.id, {}).get("poll") if shown else None,
+                "event": more.get(m.id, {}).get("event") if shown else None,
                 "created_at": m.created_at,
             }
         )

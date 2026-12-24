@@ -15,7 +15,14 @@ from .service import KINDS, grouped, kinds_off, mark_all_read, set_kinds_off, un
 
 notifications_router = APIRouter()
 Kind = Literal[
-    "like", "repost", "reply", "follow", "message_request", "chat_invite", "chat_mention"
+    "like",
+    "repost",
+    "reply",
+    "follow",
+    "message_request",
+    "chat_invite",
+    "chat_mention",
+    "chat_event",
 ]
 
 

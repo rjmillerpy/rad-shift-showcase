@@ -8,7 +8,18 @@ from app.common.schema import FrozenModel
 from app.posts.schema import PostResponse
 from app.profile.constants import MAX_USERNAME_PATH_LEN
 
-from .constants import MAX_INVITED_AT_ONCE, MAX_LINK_USES, MAX_NAME, MAX_RULE_CHARS, MAX_RULES
+from .constants import (
+    MAX_CHANNEL_NAME,
+    MAX_EVENT_PLACE,
+    MAX_EVENT_TITLE,
+    MAX_INVITED_AT_ONCE,
+    MAX_LINK_USES,
+    MAX_NAME,
+    MAX_OPTION,
+    MAX_POLL_TEXT,
+    MAX_RULE_CHARS,
+    MAX_RULES,
+)
 
 Username = Annotated[str, Field(min_length=1, max_length=MAX_USERNAME_PATH_LEN)]
 # "site:spam", or "chat:" and the id of one of the chat's own rules.
@@ -26,6 +37,7 @@ class ChatIn(_Body):
     name: str = Field(..., min_length=1, max_length=MAX_NAME)
     rules: RuleTexts = []
     usernames: list[Username] = Field([], max_length=MAX_INVITED_AT_ONCE)
+    announce: bool = False  # an announcement chat: named posters, replies in threads
 
 
 class NameIn(_Body):
@@ -150,6 +162,7 @@ class Member(FrozenModel):
     role: str
     muted_until: int | None
     read_up_to: int | None
+    poster: bool = False
 
 
 class ChatOut(FrozenModel):
@@ -167,6 +180,9 @@ class ChatOut(FrozenModel):
     votes_open_to_members: bool
     older_messages_waiting: bool
     club_post_id: int | None = None  # a reading club: the post it's about
+    kind: str = "group"  # or "announce"
+    member_count: int = 0
+    i_post: bool = False
 
 
 class Reaction(FrozenModel):
@@ -198,6 +214,47 @@ class MessageOut(FrozenModel):  # NOSONAR (S8978, see app/posts/schema.py)
     reactions: list[Reaction]
     mentions_me: bool
     created_at: int
+    channel_id: int | None = None
+    thread_of: int | None = None
+    thread: "ThreadInfo | None" = None
+    poll: "PollOut | None" = None
+    event: "EventOut | None" = None
+
+
+class ThreadInfo(FrozenModel):
+    replies: int
+    last_reply_at: int | None
+    closed: bool
+    closed_rule: str | None
+
+
+class PollOut(FrozenModel):
+    options: list[str]
+    closes_at: int
+    closed: bool
+    cancelled: bool
+    my_choice: int | None
+    totals: list[int] | None  # only once closed (never while open)
+
+
+class HostTotals(FrozenModel):
+    going: int
+    maybe: int
+
+
+class EventOut(FrozenModel):
+    title: str
+    starts_at: int
+    ends_at: int
+    time_zone: str
+    location: str | None
+    changed_at: int | None
+    change_note: str | None
+    cancelled: bool
+    over: bool
+    my_answer: str | None
+    reconfirm: bool
+    host_totals: HostTotals | None  # the host only, once enough people answered
 
 
 class MessagesResponse(FrozenModel):  # NOSONAR (S8978, see app/posts/schema.py)
@@ -266,3 +323,130 @@ class Vote(FrozenModel):
 
 class VotesResponse(FrozenModel):
     votes: list[Vote]
+
+
+# ── Chat tools (slice 2) ─────────────────────────────────────────────
+
+
+class ToolsIn(_Body):
+    channels: bool
+    threads: bool
+    polls_events: bool
+    pins: bool
+
+
+class ChannelIn(_Body):
+    name: str = Field(..., min_length=1, max_length=MAX_CHANNEL_NAME + 1)
+
+
+class ArchiveIn(_Body):
+    archived: bool
+
+
+class SlowIn(_Body):
+    """seconds 0 turns it off; hours None keeps it on until turned off."""
+
+    seconds: Literal[0, 30, 120, 300, 900]
+    hours: Literal[1, 8, 24] | None = 1
+    rule: RuleRef | None = None
+
+
+class PinIn(_Body):
+    on: bool
+
+
+class CloseThreadIn(_Body):
+    """A rule closes the thread; null reopens it."""
+
+    rule: RuleRef | None
+
+
+class Tools(FrozenModel):
+    channels: bool
+    threads: bool
+    polls_events: bool
+    pins: bool
+
+
+class ChannelOut(FrozenModel):
+    id: int
+    name: str
+    archived: bool
+    pins: int
+
+
+class SlowModeOut(FrozenModel):
+    channel_id: int  # 0: main chat
+    seconds: int
+    until: int | None
+    rule: str
+    my_next_send_at: int | None
+
+
+class ToolsResponse(FrozenModel):
+    tools: Tools
+    channels: list[ChannelOut]
+    main_pins: int
+    slow_modes: list[SlowModeOut]
+
+
+class CreatedResponse(FrozenModel):
+    id: int
+
+
+class PollIn(_Body):
+    question: str = Field(..., min_length=1, max_length=MAX_POLL_TEXT)
+    options: list[Annotated[str, Field(min_length=1, max_length=MAX_OPTION)]] = Field(
+        ..., min_length=2, max_length=6
+    )
+    closes_at: int
+    channel_id: int | None = Field(None, ge=0)
+
+
+class BallotChoiceIn(_Body):
+    choice: int | None = Field(None, ge=0, le=5)  # null takes your answer back
+
+
+class EventIn(_Body):
+    title: str = Field(..., min_length=1, max_length=MAX_EVENT_TITLE)
+    starts_at: int
+    ends_at: int
+    time_zone: str = Field(..., min_length=1, max_length=64)
+    location: str | None = Field(None, max_length=MAX_EVENT_PLACE)
+    channel_id: int | None = Field(None, ge=0)
+
+
+class EventChangeIn(_Body):
+    starts_at: int
+    ends_at: int
+    location: str | None = Field(None, max_length=MAX_EVENT_PLACE)
+
+
+class RsvpIn(_Body):
+    answer: Literal["going", "maybe", "cant"] | None  # null clears it
+
+
+class PosterIn(_Body):
+    on: bool
+    rule: str | None = Field(None, max_length=60)  # needed to take it away
+
+
+class FoundMember(FrozenModel):
+    username: str
+    profile_picture_url: str | None
+    role: str
+    poster: bool
+    muted_until: int | None
+
+
+class MembersPage(FrozenModel):
+    members: list[FoundMember]
+    next: int | None
+
+
+class AudienceOut(FrozenModel):
+    chat: str
+    members: int
+    notified: int
+    author: str
+    replies: str

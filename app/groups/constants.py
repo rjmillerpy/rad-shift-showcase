@@ -87,3 +87,39 @@ BRAKE = (
     f"You've removed {BAN_BRAKE} people today, so your ban power is paused until a site "
     "moderator has looked. Mutes and message removal still work."
 )
+
+# Slice 2 chat tools (approved 2026-12-23 with Codex's recommended defaults).
+MAX_CHANNELS = 20  # open ones; archived ones don't count
+MAX_CHANNEL_NAME = 40
+MAX_PINS = 5  # per channel (main chat counts as one)
+SLOW_SECONDS = (0, 30, 120, 300, 900)  # 0: off
+SLOW_HOURS = (1, 8, 24)  # how long a slow mode lasts; null keeps it on
+MAIN = 0  # main chat, where a channel id is wanted
+TOOL_OFF = "Turn that tool on in the chat's settings first"
+CHANNEL_GONE = "Channel not found"
+ARCHIVED = "This channel is archived: it can be read but not added to"
+THREAD_CLOSED = "This thread is closed"
+
+# Polls and events (stage A2).
+KIND_POLL = "poll"
+KIND_EVENT = "event"
+POLL_OPTIONS = (2, 6)
+MAX_POLL_TEXT = 200
+MAX_OPTION = 80
+POLL_HOURS = (1, 24, 72)
+POLL_MAX_SECONDS = 7 * DAY
+RSVP_ANSWERS = ("going", "maybe", "cant")
+RSVP_TOTALS_FROM = 3  # below this many answers even totals stay hidden
+MAX_EVENT_TITLE = 80
+MAX_EVENT_PLACE = 120
+EVENT_MAX_AHEAD = 366 * DAY
+EVENT_MAX_LENGTH = 14 * DAY
+
+# Announcement chats (slice 2, stage B).
+KIND_ANNOUNCE = "announce"
+ANNOUNCE_MAX_MEMBERS = 5000
+STAFF_SHOWN = 50  # people listed with an announcement chat; the rest come from member search
+MEMBERS_PAGE = 30
+POSTERS_ONLY = "Only the people the owner named can post here"
+THREAD_NOT_OPEN = "Replies open when a poster opens a thread on this post"
+NOT_HERE = "Announcement chats don't have that"

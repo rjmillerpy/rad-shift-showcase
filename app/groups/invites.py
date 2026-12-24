@@ -41,6 +41,7 @@ from .constants import (
     INVITE,
     INVITE_GONE,
     INVITES_PER_DAY,
+    KIND_ANNOUNCE,
     LINK_DAYS,
     MAX_INVITED_AT_ONCE,
     MAX_LINK_USES,
@@ -219,6 +220,8 @@ def _seat(
     fresh: list = [[chat.id, here, None]]
     if member is None:
         member = GroupMember(chat_id=chat.id, user_id=me.id, history=fresh)
+        if chat.kind == KIND_ANNOUNCE:
+            member.notify = "none"  # members choose mentions or all posts themselves
         db.add(member)
         member.history = _history_from_old_chat(me, chat, db) if kind == FORK else fresh
     elif kind == REVIVE:

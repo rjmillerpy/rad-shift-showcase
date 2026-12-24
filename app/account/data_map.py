@@ -130,6 +130,9 @@ PLACES: tuple[Place, ...] = (
     Place("group_messages", "sender_id", _E, "what they said in groups"),
     Place("group_reactions", "user_id", _E, "their reactions in groups"),
     Place("group_ballots", "user_id", _E, "their votes in groups"),
+    Place("group_poll_ballots", "user_id", _E, "their answers to chat polls"),
+    Place("group_rsvps", "user_id", _E, "their answers to chat events"),
+    Place("group_posters", "user_id", _E, "being named a poster in announcement chats"),
     Place("group_invitations", "user_id", _E, "invitations to them"),
     Place("group_invitations", "invited_by", _E, "invitations they sent"),
     Place("group_links", "created_by", _E, "invite links they made"),
@@ -155,6 +158,13 @@ PLACES: tuple[Place, ...] = (
     Place("group_bans", "confirmed_by", _D, "bans they confirmed stay in force"),
     Place("group_actions", "actor_id", _D, "a group's history stays"),
     Place("group_actions", "target_user_id", _D, "a group's history stays"),
+    # Chat tools: channels, pins, slow modes and closed threads stay with the group.
+    Place("group_channels", "created_by", _D, "channels they made stay with the group"),
+    Place("group_pins", "pinned_by", _D, "messages they pinned stay pinned"),
+    Place("group_slow_modes", "set_by", _D, "slow modes they set stay until they end"),
+    Place("group_threads", "closed_by", _D, "threads they closed stay closed"),
+    Place("group_threads", "opened_by", _D, "threads they opened stay open"),
+    Place("group_posters", "granted_by", _D, "posters they named stay posters"),
     # Moderation records.
     Place("reports", "reporter_user_id", _K, "reports they made", export=False),
     Place("reports", "reported_user_id", _K, "reports about them", export=False),

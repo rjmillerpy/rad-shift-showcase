@@ -14,7 +14,9 @@ from app.realtime.bus import publish
 from .constants import (
     ACTIVE,
     ADMINS_ONLY,
+    ANNOUNCE_MAX_MEMBERS,
     CLUB_MAX_MEMBERS,
+    KIND_ANNOUNCE,
     KIND_SYSTEM,
     MAX_CHATS,
     MAX_HISTORY_SEGMENTS,
@@ -118,7 +120,9 @@ def active_ids(chat_id: int, db: Session) -> list[int]:
 
 def member_limit(chat: GroupChat) -> int:
     """How many people the chat can hold: a reading club stays small."""
-    return CLUB_MAX_MEMBERS if chat.club_post_id is not None else MAX_MEMBERS
+    if chat.club_post_id is not None:
+        return CLUB_MAX_MEMBERS
+    return ANNOUNCE_MAX_MEMBERS if chat.kind == KIND_ANNOUNCE else MAX_MEMBERS
 
 
 def member_count(chat_id: int, db: Session) -> int:

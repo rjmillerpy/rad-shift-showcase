@@ -24,6 +24,7 @@ from .access import (
     segments,
     tell_chat,
 )
+from .announce import add_first_poster
 from .constants import (
     ACTIVE,
     DAY,
@@ -32,6 +33,7 @@ from .constants import (
     ENDED_EMPTY,
     FORK,
     KEEP_SECONDS,
+    KIND_ANNOUNCE,
     LEFT,
     MAX_CHATS,
     MAX_NAME,
@@ -54,7 +56,7 @@ def clean_name(name: str) -> str:
     return cleaned
 
 
-def _new_chat(me: User, name: str, rules: list[str], db: Session, **fields: int) -> GroupChat:
+def _new_chat(me: User, name: str, rules: list[str], db: Session, **fields: Any) -> GroupChat:
     check_room(me, db)
     made = (
         db.query(func.count(GroupChat.id))
@@ -89,10 +91,14 @@ def _seat_owner(me: User, chat: GroupChat, history: list[Segment], db: Session) 
 
 
 def create_chat(
-    me: User, name: str, rules: list[str], usernames: list[str], db: Session, **fields: int
-) -> GroupChat:
+    me: User, name: str, rules: list[str], usernames: list[str], db: Session,
+    announce: bool = False, **fields: int,
+) -> GroupChat:  # fmt: skip
     """A new chat with me as owner. fields: extra GroupChat columns (club_post_id)."""
     chat = _new_chat(me, name, rules, db, **fields)
+    if announce:
+        chat.kind = KIND_ANNOUNCE
+        add_first_poster(chat, int(me.id), db)
     _seat_owner(me, chat, [(chat.id, 0, None)], db)
     say(chat, f"{me.username} started the chat", db)
     invite_people(me, chat, usernames, db)

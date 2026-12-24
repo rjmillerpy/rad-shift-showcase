@@ -48,7 +48,9 @@ import app.engagement.models  # noqa: E402,F401
 import app.generators.models  # noqa: E402,F401
 import app.groups.models  # noqa: E402,F401
 import app.integrity.models  # noqa: E402,F401
+import app.learning.group_models  # noqa: E402,F401
 import app.learning.models  # noqa: E402,F401
+import app.learning.picks_models  # noqa: E402,F401
 import app.moderation.models  # noqa: E402,F401
 import app.notifications.models  # noqa: E402,F401
 import app.posts.models  # noqa: E402,F401
