@@ -1,6 +1,7 @@
 """The site's rules: a short list, and the only reasons a moderator may act.
 
 Decided 2026-12-13: opinions are never a reason to act, however unpopular.
+Decided 2026-12-26: no pornography anywhere (the site is for 14 and over).
 Group chats can add rules of their own (app/groups/rules.py) but can't
 loosen these.
 """
@@ -26,6 +27,12 @@ SITE_RULES: tuple[SiteRule, ...] = (
     SiteRule("doxxing", "Doxxing", "Posting someone's private details without their consent."),
     SiteRule("spam", "Spam", "Bulk, repeated or automated posting nobody asked for."),
     SiteRule("scams", "Scams", "Tricking people out of money, accounts or information."),
+    SiteRule(
+        "porn",
+        "Pornography",
+        "Sexually explicit images, video, audio or writing, or links to them. Nudity in art, "
+        "health or education is fine when it isn't sexual.",
+    ),
     SiteRule(
         "minors",
         "Sexual content involving minors",

@@ -239,3 +239,13 @@ class TestVotes:
         assert world.do("cyd", "GET", f"/{chat}/votes")["votes"][0]["status"] == status
         again = {"kind": "remove_admin", "username": "ben"}
         world.do("cyd", "POST", f"/{chat}/votes", 400 if status == "passed" else 409, json=again)
+
+
+def test_a_chat_admin_can_remove_pornography_under_the_site_rule(world):
+    chat = world.chat("ann", "ben")
+    sent = world.say("ben", chat, "a link to something explicit")
+    world.do("ann", "POST", f"/{chat}/messages/{sent}/remove", json={"rule": "site:porn"})
+    shown = next(
+        m for m in world.do("ann", "GET", f"/{chat}/messages")["messages"] if m["id"] == sent
+    )
+    assert (shown["state"], shown["removed_rule"]) == ("removed", "Site rule: Pornography")

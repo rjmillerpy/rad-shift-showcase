@@ -78,4 +78,5 @@ def test_signing_in_is_needed(client):
 
 def test_the_rules_are_public_and_say_opinions_are_safe(client):
     body = client.get("/moderation/rules").json()
-    assert len(body["rules"]) == 7 and "pinion" in body["principle"]
+    assert len(body["rules"]) == 8 and "pinion" in body["principle"]
+    assert "porn" in {r["key"] for r in body["rules"]}  # banned site-wide: the site is 14+
