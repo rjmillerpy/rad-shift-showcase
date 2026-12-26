@@ -29,6 +29,7 @@ from app.widgets.constants import (
 )
 from app.widgets.executor import execute_python, execute_sql
 from app.widgets.freedoom_catalog import ASSETS as FREEDOOM_ASSETS
+from app.widgets.sandbox import BROWSER_OS_COMBOS
 from app.widgets.schema import (
     ExecutionResponse,
     SandboxConfigsResponse,
@@ -435,7 +436,7 @@ def get_sandbox_configs_endpoint() -> SandboxConfigsResponse:
 @widget_router.get("/{widget_id}/sandbox", response_class=HTMLResponse)
 def get_sandbox_render(
     widget_id: int,
-    config_idx: int = 0,
+    config_idx: Annotated[int, Query(ge=0, lt=len(BROWSER_OS_COMBOS))] = 0,
     time_limit: Annotated[int, Query(ge=0, le=MAX_SANDBOX_TIME_LIMIT_SECONDS)] = (
         SANDBOX_TIME_LIMIT_SECONDS
     ),
@@ -452,7 +453,8 @@ def get_sandbox_render(
         return HTMLResponse("<p>Widget not found</p>", status_code=404, headers=_framable())
     html = widget_data.get("html_output") or widget_data.get("code", "")
     kill_after_ms = time_limit * 1000 if time_limit else None
-    quarantined = wrap_in_quarantine(html, widget_id, kill_after_ms)
+    user_agent = BROWSER_OS_COMBOS[config_idx]["user_agent"]
+    quarantined = wrap_in_quarantine(html, widget_id, kill_after_ms, user_agent)
     return HTMLResponse(quarantined, headers=_framable())
 
 

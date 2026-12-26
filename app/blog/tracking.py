@@ -14,7 +14,6 @@ def record_blog_view(
     *,
     user_id: int | None = None,
     read_time_seconds: int = 0,
-    ip_hash: str | None = None,
 ) -> None:
     """Record a view of a blog post and increment the counter."""
     view = BlogView(
@@ -22,7 +21,6 @@ def record_blog_view(
         user_id=user_id,
         view_timestamp=int(time.time()),
         read_time_seconds=read_time_seconds,
-        ip_hash=ip_hash,
     )
     db.add(view)
     db.query(BlogPost).filter_by(id=blog_post_id).update(

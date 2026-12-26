@@ -251,6 +251,22 @@ class TestSandboxEndpoints:
     def test_sandbox_render_rejects_a_bad_time_limit(self, client, bad):
         assert client.get("/widgets/1/sandbox", params={"time_limit": bad}).status_code == 422
 
+    def test_sandbox_render_runs_as_the_chosen_browser(
+        self, client, auth_header, create_user, db_session
+    ):
+        """The review page's browser picker sends config_idx; the widget must see that browser."""
+        from app.widgets.sandbox import BROWSER_OS_COMBOS
+
+        data = _make_approved_widget(client, auth_header, create_user, db_session, username="sb4")
+        for idx in (0, len(BROWSER_OS_COMBOS) - 1):
+            resp = client.get(f"/widgets/{data['id']}/sandbox", params={"config_idx": idx})
+            assert resp.status_code == 200
+            assert BROWSER_OS_COMBOS[idx]["user_agent"] in resp.text
+
+    @pytest.mark.parametrize("bad", ["-1", "99", "first"])
+    def test_sandbox_render_rejects_a_bad_config(self, client, bad):
+        assert client.get("/widgets/1/sandbox", params={"config_idx": bad}).status_code == 422
+
     def test_submit_telemetry_requires_auth(self, client):
         resp = client.post("/widgets/1/sandbox/telemetry", json={"events": []})
         assert resp.status_code in (401, 422)

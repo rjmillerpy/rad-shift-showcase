@@ -53,6 +53,8 @@ class BlogView(Base):
     user_id = Column(Integer, ForeignKey("users.id"), index=True, nullable=True)
     view_timestamp = Column(Integer, nullable=False)
     read_time_seconds = Column(Integer, default=0, nullable=False)
+    # No longer written (2026-12-26: never read, and an unsalted IP hash is
+    # reversible). Kept until the owner OKs a migration that drops it.
     ip_hash = Column(String(64), nullable=True)
 
 

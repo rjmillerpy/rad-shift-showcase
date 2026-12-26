@@ -1,10 +1,7 @@
 """Blog post API endpoints."""
 
-import hashlib
-
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from starlette.requests import Request
 
 from app.admin.models import ReportTarget
 from app.admin.reports import file_report
@@ -12,7 +9,6 @@ from app.auth.models import User
 from app.auth.sessions import read_token, require_token
 from app.blog.constants import (
     DEFAULT_LIST_LIMIT,
-    IP_HASH_LEN,
     MAX_LIST_LIMIT,
     MAX_USERNAME_FILTER_LEN,
 )
@@ -181,7 +177,6 @@ def get_blog_by_slug(
 @blog_router.post("/{post_id}/view")
 def track_view(
     post_id: int,
-    request: Request,
     body: BlogViewRequest | None = None,
     Authorize: AuthJWT = Depends(),
     db: Session = Depends(get_db),
@@ -192,15 +187,11 @@ def track_view(
         raise HTTPException(status_code=404, detail="Blog post not found")
 
     user_id = _optional_jwt_user_id(Authorize, db)
-    client_ip = request.client.host if request.client else "unknown"
-    ip_hash = hashlib.sha256(client_ip.encode()).hexdigest()[:IP_HASH_LEN]
-
     record_blog_view(
         blog_post_id=post_id,
         db=db,
         user_id=user_id,
         read_time_seconds=body.read_time_seconds,
-        ip_hash=ip_hash,
     )
     return StatusResponse(status="recorded")
 

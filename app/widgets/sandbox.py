@@ -276,8 +276,20 @@ _QUARANTINE_PAGE_TEMPLATE = """<!DOCTYPE html>
 </body></html>"""
 
 
+def _user_agent_js(user_agent: str) -> str:
+    """Make the widget see the chosen test browser's user agent."""
+    literal = json.dumps(user_agent).replace("</", "<\\/")
+    return (
+        "<script>try{Object.defineProperty(navigator,'userAgent',"
+        f"{{get:function(){{return {literal}}}}})}}catch(e){{}}</script>"
+    )
+
+
 def wrap_in_quarantine(
-    html: str, widget_id: int, kill_after_ms: int | None = KILL_SWITCH_MS
+    html: str,
+    widget_id: int,
+    kill_after_ms: int | None = KILL_SWITCH_MS,
+    user_agent: str | None = None,
 ) -> str:
     """Wrap widget HTML with monitoring JavaScript for quarantine execution.
 
@@ -288,6 +300,7 @@ def wrap_in_quarantine(
     - Posts telemetry to the parent window via postMessage.
     - Reports the content height, so the review window can grow to fit.
     - Stops the widget after ``kill_after_ms`` (``None``: no time limit).
+    - Presents ``user_agent`` as navigator.userAgent, for testing as another browser.
     """
     if kill_after_ms is not None and not 1 <= kill_after_ms <= MAX_KILL_SWITCH_MS:
         raise ValueError(f"kill_after_ms must be 1..{MAX_KILL_SWITCH_MS} or None")
@@ -303,6 +316,8 @@ def wrap_in_quarantine(
         INITIAL_TELEMETRY_DELAY_MS=INITIAL_TELEMETRY_DELAY_MS,
         kill_switch_js=kill_switch_js,
     )
+    if user_agent:
+        monitoring_js = _user_agent_js(user_agent) + monitoring_js
     return _QUARANTINE_PAGE_TEMPLATE.format(
         monitoring_js=monitoring_js, size_reporter_js=SIZE_REPORTER_JS, html=html
     )

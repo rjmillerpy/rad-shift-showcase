@@ -29,13 +29,13 @@ class TestRecordBlogView:
         author = create_user(username="author")
         post = _make_blog(db_session, author)
 
-        tracking.record_blog_view(post.id, db_session, read_time_seconds=30, ip_hash="abcd")
+        tracking.record_blog_view(post.id, db_session, read_time_seconds=30)
         db_session.refresh(post)
 
         views = db_session.query(BlogView).filter_by(blog_post_id=post.id).all()
         assert len(views) == 1
         assert views[0].read_time_seconds == 30
-        assert views[0].ip_hash == "abcd"
+        assert views[0].ip_hash is None  # no IP-derived data is kept
         assert post.view_count == 1
 
     def test_multiple_views_increment_counter(self, db_session, create_user):
