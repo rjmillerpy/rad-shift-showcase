@@ -10,7 +10,6 @@ from typing import Any
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
-from app.auth.age import ADULT_AGE, age_on, today
 from app.auth.models import User, followers
 from app.blocks.models import Block
 from app.blocks.service import blocked_either_way
@@ -31,9 +30,11 @@ from .access import (
     now,
     tell_chat,
 )
+from .ages import ages_clash, is_minor
 from .constants import (
     ACCEPTED,
     ACTIVE,
+    AGES_APART,
     CHAT_FULL,
     DAY,
     DECLINED,
@@ -56,18 +57,18 @@ from .models import GroupChat, GroupInvitation, GroupLink, GroupMember
 from .rules import current_rules
 
 
-def is_minor(user: User) -> bool:
-    born = user.birthdate
-    return born is not None and age_on(born, today()) < ADULT_AGE  # type: ignore[arg-type]
-
-
-def _may_invite(me: User, them: User, chat: GroupChat, inside: set[int], db: Session) -> bool:
+def _may_invite(
+    me: User, them: User, chat: GroupChat, inside: set[int], db: Session, kind: str = INVITE
+) -> bool:
     if them.id == me.id or them.is_hidden or int(them.id) in inside:
         return False
     if blocked_either_way(int(them.id), db) & (inside | {int(me.id)}):
         return False
     if is_minor(them) and not is_following(int(them.id), int(me.id), db):
         return False
+    was = member_of(chat.id, int(them.id), db) if kind == REVIVE else None
+    if ages_clash(them, chat.id, db, was.joined_at if was is not None else None):
+        return False  # left out quietly, like the rest: saying why would tell their age
     return live_ban(chat.id, int(them.id), db) is None
 
 
@@ -98,7 +99,7 @@ def invite_people(
     inside = set(active_ids(chat.id, db))
     invited = []
     for them in people:
-        if _may_invite(me, them, chat, inside, db) and _ask(me, them, chat, kind, db):
+        if _may_invite(me, them, chat, inside, db, kind) and _ask(me, them, chat, kind, db):
             invited.append(str(them.username))
     return sorted(invited)
 
@@ -213,6 +214,9 @@ def _seat(
         return
     if rules_version != chat.rules_version:
         raise HTTPException(status_code=409, detail=RULES_CHANGED)
+    returning = member.joined_at if member is not None and kind == REVIVE else None
+    if ages_clash(me, chat.id, db, returning):
+        raise HTTPException(status_code=403, detail=AGES_APART)
     if member_count(chat.id, db) >= member_limit(chat):
         raise HTTPException(status_code=400, detail=CHAT_FULL)
     check_room(me, db)
@@ -228,7 +232,9 @@ def _seat(
         member.shares_history = share_history
     else:  # came back after leaving: they see from now on, like anyone new
         member.history, member.shares_history = fresh, None
-    member.role, member.status, member.joined_at = ROLE_MEMBER, ACTIVE, now()
+    member.role, member.status = ROLE_MEMBER, ACTIVE
+    if returning is None:  # back after a revival: still the day they first joined
+        member.joined_at = now()
     member.last_read_id = here
     db.flush()
 

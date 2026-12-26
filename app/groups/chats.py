@@ -120,6 +120,11 @@ def _end(chat: GroupChat, how: str) -> None:
     chat.ended_at, chat.ended_by = now(), how
 
 
+def end_quietly(chat: GroupChat) -> None:
+    """The last one has gone: still on their list, so they can revive it (the caller commits)."""
+    _end(chat, ENDED_EMPTY)
+
+
 def end_chat(me: User, chat: GroupChat, member: GroupMember, db: Session) -> None:
     need_owner(member)
     _end(chat, ENDED_BY_OWNER)

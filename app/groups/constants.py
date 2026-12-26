@@ -83,6 +83,9 @@ OWNER_ONLY = "Only this chat's owner can do that"
 RULES_CHANGED = "The rules changed while you were reading them: have another look"
 INVITE_GONE = "This invite isn't available any more"
 MINOR_NEEDS_FRIEND = "Under 18, you can join a chat by link only if you follow someone in it"
+# Under-18s and adults never share a chat; someone who joined young may stay until this age.
+TEEN_GRACE_AGE = 20
+AGES_APART = "Group chats keep under-18s and adults apart, so you can't join this one"
 BRAKE = (
     f"You've removed {BAN_BRAKE} people today, so your ban power is paused until a site "
     "moderator has looked. Mutes and message removal still work."

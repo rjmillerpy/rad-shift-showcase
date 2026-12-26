@@ -17,6 +17,7 @@ from app.common import db as database
 from app.common.s3 import delete_public_object
 
 from .access import now
+from .age_sweep import keep_ages_apart
 from .constants import KEEP_SECONDS
 from .models import GroupChat, GroupMessage
 from .votes import settle_due
@@ -81,6 +82,7 @@ def purge_chats(db: Session) -> int:
 
 def tidy(db: Session) -> None:
     settle_due(db)
+    keep_ages_apart(db)
     purge_messages(db)
     purge_chats(db)
 

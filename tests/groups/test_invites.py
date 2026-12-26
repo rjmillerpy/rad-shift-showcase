@@ -47,6 +47,9 @@ def test_blocked_people_and_unknown_names_are_left_out(world):
 
 def test_under_18s_hear_only_from_people_they_follow(world):
     world.users["ben"].birthdate = date(date.today().year - 15, 1, 1)
+    world.users["ann"].birthdate = date(
+        date.today().year - 16, 1, 1
+    )  # under-18s chat only with each other
     world.db.commit()
     chat = world.chat("ann")
     ask = {"json": {"usernames": ["ben"]}}
