@@ -10,15 +10,18 @@ from app.profile.constants import MAX_USERNAME_PATH_LEN
 
 from .constants import (
     MAX_CHANNEL_NAME,
+    MAX_COUNTER_LABEL,
     MAX_EVENT_PLACE,
     MAX_EVENT_TITLE,
     MAX_INVITED_AT_ONCE,
     MAX_LINK_USES,
     MAX_NAME,
+    MAX_NOTE,
     MAX_OPTION,
     MAX_POLL_TEXT,
     MAX_RULE_CHARS,
     MAX_RULES,
+    MAX_WIDGET_NAME,
 )
 
 Username = Annotated[str, Field(min_length=1, max_length=MAX_USERNAME_PATH_LEN)]
@@ -219,6 +222,7 @@ class MessageOut(FrozenModel):  # NOSONAR (S8978, see app/posts/schema.py)
     thread: "ThreadInfo | None" = None
     poll: "PollOut | None" = None
     event: "EventOut | None" = None
+    game: "GameOut | None" = None
 
 
 class ThreadInfo(FrozenModel):
@@ -329,10 +333,15 @@ class VotesResponse(FrozenModel):
 
 
 class ToolsIn(_Body):
-    channels: bool
-    threads: bool
-    polls_events: bool
-    pins: bool
+    """Any tool left out keeps its current setting."""
+
+    channels: bool | None = None
+    threads: bool | None = None
+    polls_events: bool | None = None
+    pins: bool | None = None
+    widgets: bool | None = None
+    games: bool | None = None
+    widgets_open: bool | None = None
 
 
 class ChannelIn(_Body):
@@ -366,6 +375,9 @@ class Tools(FrozenModel):
     threads: bool
     polls_events: bool
     pins: bool
+    widgets: bool = False
+    games: bool = False
+    widgets_open: bool = False
 
 
 class ChannelOut(FrozenModel):
@@ -450,3 +462,167 @@ class AudienceOut(FrozenModel):
     notified: int
     author: str
     replies: str
+
+
+# ── Slice 3: widgets, one letter over, catch-up ──────────────────────
+
+
+class WidgetIn(_Body):
+    kind: Literal["list", "tally", "note"]
+    name: str = Field(..., min_length=1, max_length=MAX_WIDGET_NAME + 20)
+
+
+class WidgetRenameIn(_Body):
+    name: str = Field(..., min_length=1, max_length=MAX_WIDGET_NAME + 20)
+
+
+class WidgetEditIn(_Body):
+    """One change: list add_item/set_item/remove_item, tally add_counter/bump/remove_counter,
+    note set_text. Only the fields that change needs are read."""
+
+    op: Literal["add_item", "set_item", "remove_item", "add_counter", "bump", "remove_counter", "set_text"]  # fmt: skip
+    text: str | None = Field(None, max_length=MAX_NOTE + 100)
+    item_id: str | None = Field(None, max_length=12)
+    rev: int | None = None
+    done: bool | None = None
+    label: str | None = Field(None, max_length=MAX_COUNTER_LABEL + 20)
+    counter_id: str | None = Field(None, max_length=12)
+    by: int | None = None
+    version: int | None = None
+
+
+class ListItemOut(FrozenModel):
+    id: str
+    text: str
+    done: bool
+    rev: int
+
+
+class ListOut(FrozenModel):
+    items: list[ListItemOut]
+
+
+class CounterOut(FrozenModel):
+    id: str
+    label: str
+    count: int
+
+
+class TallyOut(FrozenModel):
+    counters: list[CounterOut]
+
+
+class NoteOut(FrozenModel):
+    text: str
+
+
+class WidgetOut(FrozenModel):
+    id: int
+    kind: str
+    name: str
+    version: int
+    updated_by: str | None
+    updated_at: int
+    archived_at: int | None
+    list: ListOut | None = None
+    tally: TallyOut | None = None
+    note: NoteOut | None = None
+
+
+class WidgetsResponse(FrozenModel):
+    widgets: list[WidgetOut]
+    can_manage: bool
+
+
+class GameIn(_Body):
+    partner: str = Field(..., min_length=1, max_length=MAX_USERNAME_PATH_LEN)
+    word: str = Field(..., min_length=1, max_length=20)
+
+
+class MoveIn(_Body):
+    word: str | None = Field(None, max_length=20)
+    passing: bool = Field(False, alias="pass")
+
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+
+
+class GameMoveOut(FrozenModel):
+    by: str | None
+    word: str | None
+    at: int
+
+
+class GameOut(FrozenModel):
+    id: int
+    players: list[str | None]
+    status: str
+    word: str
+    moves: list[GameMoveOut]
+    turn: str | None
+    my_turn: bool
+    ended_by: str | None
+
+
+class AskedGameOut(FrozenModel):
+    id: int
+    by: str | None
+    word: str
+    created_at: int
+
+
+class MyAskOut(FrozenModel):
+    id: int
+    partner: str | None
+    status: str
+    created_at: int
+
+
+class GamesResponse(FrozenModel):
+    asked_me: list[AskedGameOut]
+    mine: list[MyAskOut]
+
+
+class AskedResponse(FrozenModel):
+    id: int
+    status: str
+
+
+class AcceptedResponse(FrozenModel):
+    message_id: int
+
+
+class DigestPin(FrozenModel):
+    message_id: int
+    username: str | None
+    text: str
+
+
+class DigestPoll(FrozenModel):
+    message_id: int
+    question: str | None
+    closes_at: int
+    closed: bool
+
+
+class DigestEvent(FrozenModel):
+    message_id: int
+    title: str
+    starts_at: int
+
+
+class DigestThread(FrozenModel):
+    root_id: int
+    text: str
+    replies: int
+
+
+class Digest(FrozenModel):
+    pins: list[DigestPin]
+    polls: list[DigestPoll]
+    events: list[DigestEvent]
+    threads: list[DigestThread]
+
+
+class CatchUpResponse(FrozenModel):
+    unread: int
+    digest: Digest | None

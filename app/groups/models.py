@@ -237,6 +237,10 @@ class GroupTools(Base):
     threads: Mapped[bool] = mapped_column(Boolean, default=False)
     polls_events: Mapped[bool] = mapped_column(Boolean, default=False)
     pins: Mapped[bool] = mapped_column(Boolean, default=False)
+    widgets: Mapped[bool] = mapped_column(Boolean, default=False)
+    games: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Off: only the owner and admins add, rename, remove and restore widgets.
+    widgets_open: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class GroupChannel(Base):
@@ -369,3 +373,53 @@ class GroupPoster(Base):
     user_id: Mapped[int] = mapped_column(Integer, ForeignKey(USERS, ondelete="CASCADE"), index=True)
     granted_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
     granted_at: Mapped[int] = mapped_column(Integer)
+
+
+class GroupWidget(Base):
+    """One shared copy of a list, tally or note that belongs to the chat (slice 3).
+
+    data holds the contents: {"items": [...]} for a list, {"counters": [...]}
+    for a tally, {"text": ...} for a note. Edits never post into the chat.
+    """
+
+    __tablename__ = "group_widgets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    name: Mapped[str] = mapped_column(String(60))
+    data: Mapped[dict] = mapped_column(JSON)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    # Hands out item and counter ids, so a removed one's id is never reused.
+    next_id: Mapped[int] = mapped_column(Integer, default=1)
+    created_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+    created_at: Mapped[int] = mapped_column(Integer)
+    updated_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+    updated_at: Mapped[int] = mapped_column(Integer)
+    archived_at: Mapped[int | None] = mapped_column(Integer)
+    archived_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+
+
+class GroupGame(Base):
+    """A game of one letter over between two members (slice 3).
+
+    Asked first; the card message exists only once the partner accepts. moves:
+    [{"by": user id, "word": str or None for a pass, "at": unix time}].
+    """
+
+    __tablename__ = "group_games"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    chat_id: Mapped[int] = mapped_column(Integer, ForeignKey(CHATS, ondelete="CASCADE"), index=True)
+    message_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("group_messages.id", ondelete="CASCADE"), unique=True
+    )
+    started_by: Mapped[int] = mapped_column(Integer, ForeignKey(USERS, ondelete="CASCADE"))
+    partner: Mapped[int] = mapped_column(Integer, ForeignKey(USERS, ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10))
+    opening: Mapped[str] = mapped_column(String(8))
+    moves: Mapped[list] = mapped_column(JSON)
+    turn: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[int] = mapped_column(Integer)
+    ended_by: Mapped[int | None] = mapped_column(Integer, ForeignKey(USERS, ondelete="SET NULL"))
+    ended_at: Mapped[int | None] = mapped_column(Integer)

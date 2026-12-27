@@ -40,7 +40,7 @@ from .models import (
 )
 from .rules import cite
 
-TOOLS = ("channels", "threads", "polls_events", "pins")
+TOOLS = ("channels", "threads", "polls_events", "pins", "widgets", "games", "widgets_open")
 HOUR = 3_600
 
 
@@ -50,9 +50,7 @@ HOUR = 3_600
 def tools_of(chat_id: int, db: Session) -> GroupTools:
     """The chat's switches; all off when none were ever set (not stored)."""
     found = db.get(GroupTools, chat_id)
-    return found or GroupTools(
-        chat_id=chat_id, channels=False, threads=False, polls_events=False, pins=False
-    )
+    return found or GroupTools(chat_id=chat_id, **dict.fromkeys(TOOLS, False))
 
 
 def need_tool(chat_id: int, tool: str, db: Session) -> None:
@@ -60,8 +58,15 @@ def need_tool(chat_id: int, tool: str, db: Session) -> None:
         raise HTTPException(status_code=403, detail=TOOL_OFF)
 
 
+def _tool_words(tool: str) -> str:
+    return "widgets open to everyone" if tool == "widgets_open" else tool.replace("_", " and ")
+
+
 def set_tools(me: User, chat: GroupChat, member: GroupMember, wanted: dict[str, bool], db: Session) -> None:  # fmt: skip
     need_admin(member)
+    current = tools_of(chat.id, db)
+    # Left out means unchanged, so an older client can't switch newer tools off.
+    wanted = {t: bool(getattr(current, t)) if wanted.get(t) is None else wanted[t] for t in TOOLS}
     if wanted["channels"] and chat.kind == KIND_ANNOUNCE:
         raise HTTPException(status_code=400, detail=NOT_HERE)
     row = db.get(GroupTools, chat.id)
@@ -75,7 +80,7 @@ def set_tools(me: User, chat: GroupChat, member: GroupMember, wanted: dict[str, 
         return
     for tool in changed:
         setattr(row, tool, wanted[tool])
-    detail = ", ".join(f"{t.replace('_', ' and ')} {'on' if wanted[t] else 'off'}" for t in changed)
+    detail = ", ".join(f"{_tool_words(t)} {'on' if wanted[t] else 'off'}" for t in changed)
     log_action(chat.id, int(me.id), "tools", db, detail=detail[:200])
     tell_chat(chat.id, db)
     db.commit()

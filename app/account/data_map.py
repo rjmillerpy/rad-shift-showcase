@@ -165,6 +165,13 @@ PLACES: tuple[Place, ...] = (
     Place("group_threads", "closed_by", _D, "threads they closed stay closed"),
     Place("group_threads", "opened_by", _D, "threads they opened stay open"),
     Place("group_posters", "granted_by", _D, "posters they named stay posters"),
+    # Widgets belong to the chat; games end with either player's account.
+    Place("group_widgets", "created_by", _D, "widgets they added stay with the chat"),
+    Place("group_widgets", "updated_by", _D, "widgets they last changed keep the change"),
+    Place("group_widgets", "archived_by", _D, "widgets they removed stay removed"),
+    Place("group_games", "started_by", _E, "games of one letter over they started"),
+    Place("group_games", "partner", _E, "games of one letter over they were asked to play"),
+    Place("group_games", "ended_by", _D, "games they ended stay ended"),
     # Moderation records.
     Place("reports", "reporter_user_id", _K, "reports they made", export=False),
     Place("reports", "reported_user_id", _K, "reports about them", export=False),

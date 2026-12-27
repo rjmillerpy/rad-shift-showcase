@@ -126,3 +126,24 @@ MEMBERS_PAGE = 30
 POSTERS_ONLY = "Only the people the owner named can post here"
 THREAD_NOT_OPEN = "Replies open when a poster opens a thread on this post"
 NOT_HERE = "Announcement chats don't have that"
+
+# ── Slice 3: widgets, one letter over, catch-up ──────────────────────
+WIDGET_KINDS = ("list", "tally", "note")
+MAX_WIDGETS = 20  # live ones per chat
+MAX_WIDGET_NAME = 40
+MAX_LIST_ITEMS = 100
+MAX_ITEM_TEXT = 200
+MAX_COUNTERS = 12
+MAX_COUNTER_LABEL = 40
+MAX_COUNT = 9999
+MAX_NOTE = 2000
+WIDGET_NOT_FOUND = "Widget not found"
+CHANGED_FIRST = "Someone changed this first"
+KIND_GAME = "game"
+GAME_WORD_LENGTH = 4
+GAME_ASK_DAYS = 7
+GAME_ASKED, GAME_DECLINED, GAME_ON, GAME_ENDED = "asked", "declined", "on", "ended"
+GAME_NOT_FOUND = "Game not found"
+CATCH_UP_FROM = 500  # unread messages before the catch-up card shows (owner, 2026-12-26)
+CATCH_UP_THREADS = 3
+CATCH_UP_EACH = 5  # pins, polls and events listed at most

@@ -28,6 +28,7 @@ from .constants import (
     MESSAGE_NOT_FOUND,
     PAGE,
 )
+from .game_out import games_for
 from .gathering_out import extras
 from .models import GroupChat, GroupMember, GroupMessage, GroupReaction, GroupThread
 from .tools import check_slow, counted_reply, need_tool, thread_root, threads_for, writable_channel
@@ -293,6 +294,7 @@ def messages_out(
     reactions = _reactions(me, [m.id for m in rows], hidden, db)
     threads = threads_for([m.id for m in rows if m.thread_of is None], db)
     more = extras(int(me.id), [m for m in rows if _state(m, hidden) == "ok"], db)
+    games = games_for(int(me.id), [m for m in rows if _state(m, hidden) == "ok"], db)
 
     def quote(message_id: int | None) -> dict | None:
         original = quoted.get(message_id or 0)
@@ -333,6 +335,7 @@ def messages_out(
                 "thread": threads.get(m.id),
                 "poll": more.get(m.id, {}).get("poll") if shown else None,
                 "event": more.get(m.id, {}).get("event") if shown else None,
+                "game": games.get(m.id) if shown else None,
                 "created_at": m.created_at,
             }
         )

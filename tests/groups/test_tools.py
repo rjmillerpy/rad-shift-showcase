@@ -48,6 +48,9 @@ def test_every_tool_starts_off_and_nothing_works_until_turned_on(world, chat):
         "threads": False,
         "polls_events": False,
         "pins": False,
+        "widgets": False,
+        "games": False,
+        "widgets_open": False,
     }
     assert seen["channels"] == [] and seen["slow_modes"] == [] and seen["main_pins"] == 0
     first = world.say("cyd", chat, "hi")
