@@ -1,0 +1,14 @@
+# The same pinned collections as requirements.yml, from their GitHub tags, for
+# when Galaxy is down (it was for days in late December 2026). Installed with
+# --no-deps, so community.docker's one dependency is listed here too.
+#   ansible-galaxy collection install -r requirements-git.yml -p collections --no-deps
+collections:
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: 5.4.0
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: 2.2.2
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 1.1.5

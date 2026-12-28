@@ -234,8 +234,11 @@ jobs:
       - name: Install ansible-core and ansible-lint (pinned)
         run: uv tool install --exclude-newer 2026-11-11 "ansible-core==2.22.0" --with "ansible-lint==26.11.0" --with-executables-from ansible-lint
 
+      # Galaxy first; when it's down, the same pinned versions from GitHub.
       - name: Collections
-        run: ansible-galaxy collection install -r requirements.yml -p collections
+        run: |
+          ansible-galaxy collection install -r requirements.yml -p collections \
+            || ansible-galaxy collection install -r requirements-git.yml -p collections --no-deps
 
       # No vault password in CI: nothing here decrypts the vault (the syntax
       # check uses a throwaway inventory, not the one whose vars are in it).
