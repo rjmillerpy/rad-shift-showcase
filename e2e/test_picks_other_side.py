@@ -76,11 +76,16 @@ def test_todays_picks_open_like_and_show_up_in_past_picks(person):
 def test_a_post_from_the_other_side_after_the_twentieth(person, api):
     me_name, me_token, page = person()
     me = (me_name, {"Authorization": f"Bearer {me_token}"})
-    west, east = _someone(api), _someone(api)
+    # Three authors a side, so every reader has six pairs on the axis, not two:
+    # with only two, the fit sometimes left `me` just inside the middle on a
+    # busy database (CI runs the whole suite first) and no post came back.
+    wests = [_someone(api) for _ in range(3)]
+    easts = [_someone(api) for _ in range(3)]
+    west, east = wests[0], easts[0]
     camp_a = [me, _someone(api), _someone(api)]
-    camp_b = [_someone(api), _someone(api)]
-    west_posts = [_post(api, west, f"west {n}") for n in range(4)]
-    east_posts = [_post(api, east, f"east {n}") for n in range(4)]
+    camp_b = [_someone(api), _someone(api), _someone(api)]
+    west_posts = [_post(api, w, f"west {n}") for w in wests for n in range(2)]
+    east_posts = [_post(api, e, f"east {n}") for e in easts for n in range(2)]
     for readers, liked, other in (
         (camp_a, west_posts, east_posts),
         (camp_b, east_posts, west_posts),
@@ -88,13 +93,16 @@ def test_a_post_from_the_other_side_after_the_twentieth(person, api):
         for reader in readers:
             for post in liked:
                 api.post(f"/posts/like/{post}", headers=reader[1]).raise_for_status()
-            _post(api, reader, "not sure about this", parent_post_id=str(other[0]),
-                  is_reply="true", reply_intent="pushing_back")  # fmt: skip
+            for target in other[::2]:  # push back once on each author on the other side
+                _post(api, reader, "not sure about this", parent_post_id=str(target),
+                      is_reply="true", reply_intent="pushing_back")  # fmt: skip
     long_id = _post(api, east, LONG)
     for n in range(60):  # enough other posts that the long one isn't in the first 20
-        _post(api, camp_b[n % 2] if n % 3 else west, f"just a post, number {n}")
+        _post(api, camp_b[n % 3] if n % 3 else west, f"just a post, number {n}")
 
     _fresh_fit(api)
+    picked = api.get("/learning/other-side", headers=me[1]).raise_for_status().json()["post"]
+    assert picked, "no post from the other side came back: the fit didn't place `me` far enough out"
     page.goto("/agora")
     card = page.get_by_role("region", name="from the other side")
     expect(card).to_be_visible(timeout=20_000)
