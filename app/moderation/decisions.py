@@ -19,6 +19,7 @@ DECISIONS = {
     "delete_post": "Your post was removed",
     "set_content_warning": "The content warning on your post was changed",
     "set_ai_label": "The AI label on your post was changed",
+    "set_blackpill": "The blackpill label on your post was changed",
     "remove_community_note": "Your community note was removed",
     "unpublish_blog": "Your blog post was unpublished",
     "review_blog_reject": "Your blog post was sent back to your drafts",

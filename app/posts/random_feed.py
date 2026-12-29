@@ -17,6 +17,7 @@ from sqlalchemy.orm import Query, Session
 
 from app.auth.models import User
 from app.generators.models import GeneratorProfile
+from app.safety.bleak import pages_before, space_page
 
 from .feeds import _base_feed_query, visible_to
 from .models import PostModel
@@ -38,7 +39,7 @@ def get_random_posts_formatted(
     needed = offset + limit + 1
     streams = [_shuffled(pool, seed, needed) for pool in _pools(visible)]
     merged = _take_turns(streams)
-    page = merged[offset : offset + limit]
+    page = space_page(merged[offset : offset + limit], *pages_before(merged, offset, limit))
     return build_post_responses(page, current_user, db), len(merged) > offset + limit
 
 

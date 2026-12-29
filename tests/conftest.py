@@ -11,6 +11,7 @@ Shared fixtures for the rad-shift test suite.
 import importlib.util
 import json
 import os
+import re
 import time
 from collections.abc import Callable, Iterator, Mapping
 from unittest.mock import MagicMock, patch
@@ -18,7 +19,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from openfeature import api
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import Session, close_all_sessions, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 # ---------------------------------------------------------------------------
@@ -59,20 +60,77 @@ if importlib.util.find_spec("pyspark") is None:
 # SQLite in-memory engine using StaticPool so every connection shares the
 # same underlying database (required for in-memory SQLite).
 # ---------------------------------------------------------------------------
-test_engine = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
+# TEST_DATABASE_URL (a throwaway Postgres, e.g. postgresql+psycopg2://t:t@127.0.0.1:5499/test)
+# runs the same tests on Postgres, as the live site does: slower, for the
+# database-heavy groups (docs/QUALITY_GATES.md). Only a local server and a
+# database named test*: each run makes and drops its own fresh databases.
+TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL", "")
 
 
-@event.listens_for(test_engine, "connect")
-def _set_sqlite_pragma(dbapi_conn, _connection_record):
-    cursor = dbapi_conn.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
-    # SQLite lacks GREATEST / COALESCE behaves the same, but GREATEST is missing.
-    dbapi_conn.create_function("greatest", 2, lambda a, b: max(a, b))
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_TEST_NAME = re.compile(r"^test[a-z0-9_]*$")
+
+
+def _fresh_test_database(url: str) -> str:
+    """Create a fresh database for this run (and xdist worker) and return its URL.
+
+    Guards, because every test drops every table: the server must be local and
+    the named database must start with "test"; the tests never touch that
+    database itself, only a new one, test_<run>_<worker>, dropped at exit.
+    """
+    import atexit
+    import uuid
+
+    from sqlalchemy import text
+    from sqlalchemy.engine import make_url
+
+    base = make_url(url)
+    if base.get_backend_name() != "postgresql" or base.host not in _LOCAL_HOSTS:
+        raise RuntimeError("TEST_DATABASE_URL must be a Postgres server on this machine")
+    if os.environ.get("PGHOSTADDR"):  # libpq would use it over the URL's host
+        raise RuntimeError("unset PGHOSTADDR to run the tests on Postgres")
+    if base.query:  # host=, dbname= and the like could point it somewhere else
+        raise RuntimeError("TEST_DATABASE_URL must not carry query parameters")
+    if not _TEST_NAME.match(base.database or ""):
+        raise RuntimeError("TEST_DATABASE_URL must name a database starting with 'test'")
+    run = os.environ.get("PYTEST_XDIST_TESTRUNUID", uuid.uuid4().hex)[:12]
+    worker = os.environ.get("PYTEST_XDIST_WORKER", "main")
+    name = f"test_{run}_{worker}".lower()
+    if not _TEST_NAME.match(name) or len(name) > 63:
+        raise RuntimeError(f"unexpected test database name {name!r}")
+    admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as conn:
+        conn.execute(text(f'CREATE DATABASE "{name}"'))  # fails rather than reuse one
+
+    def _drop() -> None:
+        test_engine.dispose()
+        with admin.connect() as conn:
+            conn.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        admin.dispose()
+
+    atexit.register(_drop)
+    return base.set(database=name).render_as_string(hide_password=False)
+
+
+if TEST_DATABASE_URL:
+    test_engine = create_engine(_fresh_test_database(TEST_DATABASE_URL))
+    import app.realtime.listener as _listener
+
+    _listener.engine = test_engine  # so live events reach sockets as they do live
+else:
+    test_engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+
+    @event.listens_for(test_engine, "connect")
+    def _set_sqlite_pragma(dbapi_conn, _connection_record):
+        cursor = dbapi_conn.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+        # SQLite lacks GREATEST / COALESCE behaves the same, but GREATEST is missing.
+        dbapi_conn.create_function("greatest", 2, lambda a, b: max(a, b))
 
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
@@ -233,6 +291,8 @@ def _setup_db():
     """Create all tables before each test, drop after."""
     Base.metadata.create_all(bind=test_engine)
     yield
+    if TEST_DATABASE_URL:  # open sessions would block the drop on Postgres
+        close_all_sessions()
     Base.metadata.drop_all(bind=test_engine)
 
 

@@ -7,10 +7,26 @@ boundary rejects unknown fields instead of silently ignoring them.
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.common.schema import FrozenModel
 from app.posts.schema import PostResponse
+from app.posts.tailoring import (
+    MAX_FADE_DAYS,
+    MAX_IN_A_ROW,
+    MAX_INTEREST_BOOST,
+    MAX_LIST_TOPICS,
+    MAX_MIN_REACTIONS,
+    MAX_TOPIC_BOOST,
+)
 
 from .constants import (
     CANVAS_MAX_CSS_CHARS,
@@ -22,6 +38,9 @@ from .constants import (
 )
 from .theme import theme_problems
 
+LearnKind = Literal["liked", "laughed", "saved", "shared", "reposted"]
+ListMode = Literal["automatic", "manual", "frozen"]
+# The most posts in a row one author may have, when the reader sets a limit.
 SlopFilterMode = Literal["hide", "dim", "show", "only", "all_slop"]
 # AI-labelled posts in ranked feeds: as usual, sunk like slop, or left out (app/posts/slop.py).
 AiContentMode = Literal["show", "less", "hide"]
@@ -119,12 +138,42 @@ class AlgoSettingsRequest(BaseModel):
     category_diversity: float | None = None
     show_followed_boost: bool | None = None
     hide_seen_posts: bool | None = None
+    # At most MAX_PREFERRED, checked in the view: an older, longer list sent back
+    # unchanged is kept (see profile.views._preferred_within_cap).
     preferred_categories: list[str] | None = None
     blocked_categories: list[str] | None = None
     slop_filter: SlopFilterMode | None = None
     slop_threshold: int | None = None
     sink_community_slop: bool | None = None
     ai_content: AiContentMode | None = None
+    show_blackpill: StrictBool | None = None  # a real true/false, never "yes" or 1
+    no_algorithm: bool | None = None
+    preferred_boost: float | None = Field(None, ge=0, le=MAX_TOPIC_BOOST)
+    followed_boost: float | None = Field(None, ge=0, le=MAX_TOPIC_BOOST)
+    interest_boost: float | None = Field(None, ge=0, le=MAX_INTEREST_BOOST)
+    learn_from: list[LearnKind] | None = Field(None, max_length=5)
+    learning_paused: bool | None = None
+    max_in_a_row: int | None = Field(None, ge=0, le=MAX_IN_A_ROW)
+    own_post_on_top: bool | None = None
+    other_side: bool | None = None
+    daily_picks: bool | None = None
+    less_categories: list[str] | None = None
+    list_mode: ListMode | None = None
+    topic_min_reactions: int | None = Field(None, ge=1, le=MAX_MIN_REACTIONS)
+    topic_fade_days: int | None = Field(None, ge=0, le=MAX_FADE_DAYS)
+    max_topics: int | None = Field(None, ge=1, le=MAX_LIST_TOPICS)
+
+    @field_validator("learn_from")
+    @classmethod
+    def _once_each(cls, kinds: list[str] | None) -> list[str] | None:
+        return None if kinds is None else list(dict.fromkeys(kinds))
+
+    @model_validator(mode="after")
+    def _null_means_not_sent(self) -> "AlgoSettingsRequest":
+        """An explicit null leaves that setting as it is (never stores a null)."""
+        for name in [n for n in self.model_fields_set if getattr(self, n) is None]:
+            self.__pydantic_fields_set__.discard(name)
+        return self
 
 
 class BubbleSettingsRequest(BaseModel):
@@ -316,6 +365,41 @@ class AlgoSettingsResponse(FrozenModel):
     # Sink posts the community flags as slop (app/posts/slop.py), for "hide" and "dim".
     sink_community_slop: bool
     ai_content: AiContentMode
+    # Adults only: always false for a minor or an unknown age, whatever is stored.
+    show_blackpill: bool
+    # Whether this person may choose show_blackpill at all (a known adult).
+    blackpill_allowed: bool = False
+    # Full control of your feed (app/posts/tailoring.py, app/posts/feeds.py).
+    no_algorithm: bool
+    preferred_boost: float
+    followed_boost: float
+    interest_boost: float
+    learn_from: list[LearnKind]
+    learning_paused: bool
+    max_in_a_row: int  # 0: no limit
+    own_post_on_top: bool
+    other_side: bool
+    daily_picks: bool  # the app hides the picks when off
+    less_categories: list[str]
+    list_mode: ListMode
+    topic_min_reactions: int
+    topic_fade_days: int  # 0: never fade
+    max_topics: int
+
+
+class LearnedTopic(FrozenModel):
+    topic: str
+    strength: float  # 1 for the strongest, the rest relative to it
+    counts: dict[str, int]  # reaction kind ("liked", "saved", ...) -> posts
+    reason: str  # "you liked 6 posts and saved 2 about this"
+    level: str  # more, normal or block (from preferred / blocked topics)
+
+
+class LearnedInterestsResponse(FrozenModel):
+    """What the feed learned from your latest reactions (app/posts/interests.py)."""
+
+    topics: list[LearnedTopic]
+    reactions_counted: int  # the latest this many of each kind
 
 
 class BubbleSettingsResponse(FrozenModel):

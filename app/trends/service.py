@@ -24,6 +24,9 @@ from app.trends.schema import (
 logger = logging.getLogger(__name__)
 
 CACHE_TTL_SECONDS = 900  # 15 minutes
+# A refresh within this long of the newest fetch serves the cache: anyone can
+# press Refresh, and each real refresh calls every outside source.
+REFRESH_COOLDOWN_SECONDS = 120
 MAX_ERROR_MESSAGE_CHARS = 500  # cap fetcher-error text stored on a bundle
 FetcherFn = Callable[[], list[TrendItem]]
 
@@ -36,6 +39,11 @@ _FETCHERS: dict[str, FetcherFn] = {
 
 _cache: dict[str, SourceTrends] = {}
 _cache_lock = threading.Lock()
+# Held for a whole refresh, so presses at the same moment make one set of
+# outside calls. Per process: the API runs one uvicorn worker; with more,
+# this state (and the cache) would need to be shared.
+_refresh_lock = threading.Lock()
+_last_refresh: int | None = None
 
 
 def get_trends(sources: list[str] | None = None) -> list[SourceTrends]:
@@ -93,7 +101,26 @@ def _fetch_source_safely(source: str) -> SourceTrends:
         )
 
 
+def refresh(now: int | None = None) -> list[SourceTrends]:
+    """Fetch every source again, unless the last full refresh is under the cooldown old.
+
+    The fresh bundles replace the cached ones only once all are fetched, so
+    readers never see an emptied cache.
+    """
+    global _last_refresh
+    now = int(time.time()) if now is None else now
+    with _refresh_lock:
+        if _last_refresh is None or now - _last_refresh >= REFRESH_COOLDOWN_SECONDS:
+            fresh = {name: _fetch_source_safely(name) for name in _FETCHERS}
+            with _cache_lock:
+                _cache.update(fresh)
+            _last_refresh = now
+    return get_trends(None)
+
+
 def clear_cache() -> None:
-    """Drop all cached bundles. Exposed for tests and admin 'refresh' actions."""
-    with _cache_lock:
+    """Drop all cached bundles and the last refresh time. For tests and admin actions."""
+    global _last_refresh
+    with _refresh_lock, _cache_lock:
         _cache.clear()
+        _last_refresh = None

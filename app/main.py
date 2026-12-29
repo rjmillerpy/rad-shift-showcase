@@ -45,6 +45,7 @@ from .metrics.service import METRICS_PATH, REQUEST_METRICS, metrics_enabled
 from .metrics.views import metrics_router
 from .moderation.views import moderation_router
 from .notifications.views import notifications_router
+from .onboarding.views import onboarding_router
 from .plugins import edition
 from .posts.candidates import forget_old_seen
 from .posts.views import posts_router
@@ -85,6 +86,7 @@ _ROUTERS: list[tuple] = [
     (integrity_router, "/integrity"),
     (security_router, "/security"),
     (profile_router, "/profile"),
+    (onboarding_router, "/onboarding"),
     (posts_router, "/posts"),
     (follow_router, "/follow"),
     (blog_router, "/blog"),

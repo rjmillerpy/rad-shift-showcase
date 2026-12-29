@@ -11,7 +11,14 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.common.schema import FrozenModel
 
 from .candidates import MAX_SEEN_AT_ONCE
-from .constants import MAX_DUNKS_AT_ONCE, MAX_POST_TEXT_CHARS, MAX_REPORT_REASON_LENGTH
+from .constants import (
+    DEFAULT_SEARCH_LIMIT,
+    MAX_DUNKS_AT_ONCE,
+    MAX_POST_TEXT_CHARS,
+    MAX_REPORT_REASON_LENGTH,
+    MAX_SEARCH_CHARS,
+    MAX_SEARCH_LIMIT,
+)
 from .models import MAX_TOPIC_LENGTH
 
 
@@ -84,6 +91,8 @@ class PostResponse:
     content_warning: str | None = None
     # Why the post is labelled AI-generated: author, content_credentials, moderator.
     ai_label: str | None = None
+    # Marked blackpill (by its author or a moderator); shown only to adults who chose to see it.
+    blackpill: bool = False
     # A reply's extras: what it is doing, and a link or a quote from the post it answers.
     reply_intent: str | None = None
     reply_source: dict | None = None
@@ -201,6 +210,53 @@ class UserSummary(FrozenModel):
     username: str
     bio: str | None
     profile_picture_url: str | None
+
+
+class SupportLine(FrozenModel):
+    name: str
+    how: str  # call, text, chat or web
+    contact: str
+    url: str
+
+
+class SupportPanel(FrozenModel):
+    """Shown above results when a search is about suicide or self-harm (app/safety/support.py)."""
+
+    headline: str
+    body: str
+    lines: list[SupportLine]
+    country: str | None
+    results_withheld: bool
+    withheld_note: str | None
+
+
+class SearchRequest(BaseModel):
+    """A search sent in the body, so it stays out of addresses and access logs (app/safety)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    q: str = Field("", max_length=MAX_SEARCH_CHARS)
+    offset: int = Field(0, ge=0)
+    limit: int = Field(DEFAULT_SEARCH_LIMIT, ge=1, le=MAX_SEARCH_LIMIT)
+
+
+class SupportPatternResponse(FrozenModel):
+    """What the search page needs to tell, before sending, if support would show."""
+
+    pattern: str
+    flags: str
+
+
+class SearchPageResponse(FrozenModel):  # NOSONAR (S8978, see "Response envelopes")
+    posts: list[PostResponse]
+    has_more: bool
+    support: SupportPanel | None = None
+
+
+class WhyThisPostResponse(FrozenModel):
+    """Why a post is in your algo feed (app/posts/why.py)."""
+
+    reasons: list[str]
 
 
 class UserSearchResponse(FrozenModel):

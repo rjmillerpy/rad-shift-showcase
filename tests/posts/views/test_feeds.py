@@ -283,3 +283,16 @@ class TestTrendingFeedAPI:
 
         # Both just created (equal scores); the newer id wins the tie.
         assert [p["text"] for p in posts] == ["second", "first"]
+
+
+def test_posts_made_in_the_same_second_page_without_repeats(client, monkeypatch):
+    """Timestamps are whole seconds: ties are broken by id, so offset paging
+    neither repeats nor skips a post (Postgres orders bare ties arbitrarily)."""
+    monkeypatch.setattr("time.time", lambda: 1_800_000_000.0)
+    headers = setup_user(client, "samesecond")
+    for n in range(7):
+        make_post(client, headers, text=f"tie {n}")
+    first = client.get("/posts/", params={"offset": 0, "limit": 4}).json()["posts"]
+    second = client.get("/posts/", params={"offset": 4, "limit": 4}).json()["posts"]
+    texts = [p["text"] for p in first + second]
+    assert texts == [f"tie {n}" for n in range(6, -1, -1)]

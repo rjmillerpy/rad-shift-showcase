@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, String, cast, func, or_
 from sqlalchemy.orm import Query, Session, joinedload
 
 from app.auth.models import User
+from app.safety.blackpill import hide_blackpill
 
 from .constants import MAX_TAG_RESULTS
 from .models import PostModel
@@ -39,9 +40,11 @@ def search_posts_formatted(
                 cast(PostModel.post_metadata, String).ilike(pattern),
             )
         )
-        .order_by(PostModel.unix_timestamp.desc())
+        .order_by(PostModel.unix_timestamp.desc(), PostModel.id.desc())
     )
-    filtered = _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db)
+    filtered = hide_blackpill(
+        _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db), current_user
+    )
     all_posts = filtered.offset(offset).limit(limit + 1).all()
     has_more = len(all_posts) > limit
     return build_post_responses(all_posts[:limit], current_user, db), has_more
@@ -113,7 +116,7 @@ def _tag_source_query(
             PostModel.is_reply == False,  # noqa: E712
             PostModel.is_draft == False,  # noqa: E712
         )
-        .order_by(PostModel.unix_timestamp.desc())
+        .order_by(PostModel.unix_timestamp.desc(), PostModel.id.desc())
         .limit(MAX_TAG_RESULTS)
     )
 

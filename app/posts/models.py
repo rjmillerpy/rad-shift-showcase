@@ -68,6 +68,8 @@ class PostModel(Base):
     content_warning = Column(String(MAX_CONTENT_WARNING_LENGTH), nullable=True)
     # Why the post is labelled AI-generated (an AiLabel value), or null.
     ai_label = Column(String(32), nullable=True)
+    # Who marked it blackpill ("author" or "moderator"); hidden by default (app/safety/blackpill.py).
+    blackpill = Column(String(16), nullable=True)
     # A reply's extras (app/posts/reply_extras.py): what it is doing
     # ("asking", "adding", "pushing_back", "joking") and where it comes from
     # ({"kind": "link", "url", "domain"} or {"kind": "quote", "text"}).

@@ -6,13 +6,12 @@ from app.posts.models import PostModel
 
 class TestGetOrderedModel:
     def test_desc(self):
-        # The clause's __clause_element__ carries the ordering; string form is stable.
-        clause = serializer.get_ordered_model(desc=True)
-        assert "DESC" in str(clause).upper()
+        clauses = [str(c) for c in serializer.get_ordered_model(desc=True)]
+        assert clauses == ["posts.unix_timestamp DESC", "posts.id DESC"]
 
     def test_asc(self):
-        clause = serializer.get_ordered_model(desc=False)
-        assert "ASC" in str(clause).upper()
+        clauses = [str(c) for c in serializer.get_ordered_model(desc=False)]
+        assert clauses == ["posts.unix_timestamp ASC", "posts.id ASC"]
 
 
 class TestGetMetadata:
@@ -56,6 +55,7 @@ class TestBuildQuotedPost:
             "text": "parent text",
             "content_warning": None,
             "ai_label": None,
+            "blackpill": False,
         }
 
 

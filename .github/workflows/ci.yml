@@ -76,7 +76,7 @@ jobs:
       # -n auto: one worker per CPU (2 on GitHub's private-repo runners). Each
       # worker is its own process with its own in-memory database.
       - name: Pytest (parallel)
-        run: pytest -q -n auto -m "not perf and not kafka and not helm" --cov --cov-report=
+        run: pytest -q -n auto -m "not perf and not kafka and not helm and not spark" --cov --cov-report=
 
       # The post-event path against a real Kafka broker (tests/kafka/, item
       # 29b): the image compose.yaml runs, started in Docker by the tests.
@@ -100,6 +100,38 @@ jobs:
       - name: Coverage summary
         if: always()
         run: coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
+
+  # Every migration upgrades, downgrades and upgrades again on a throwaway
+  # Postgres, starting from the schema the base commit's own code builds
+  # (the commit before the push on main, main itself on other branches),
+  # and alembic sees no drift between the models and the migrations.
+  migrations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: "0.13.13"
+          python-version: "3.12"
+          enable-cache: true
+          activate-environment: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Migration round trip
+        env:
+          BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" = "refs/heads/main" ] && [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]]; then
+            export MIGRATION_BASE="$BEFORE"
+          fi
+          bash .claude/skills/verify/migration_roundtrip.sh
 
   # Infrastructure as code (infra/, items 10 and 16). Offline: the tests use
   # a mock AWS provider, so this job needs no AWS credentials and creates nothing.
@@ -324,8 +356,8 @@ jobs:
           extra_args: --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude.txt
 
   build:
-    # Only spend time building the image once lint, tests and the secret scan pass.
-    needs: [lint, test, secrets]
+    # Only spend time building the image once lint, tests, the migration round trip and the secret scan pass.
+    needs: [lint, test, migrations, secrets]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -9,7 +9,6 @@ import json
 import logging
 import select
 import threading
-import time
 
 import psycopg2
 import psycopg2.extensions
@@ -30,16 +29,27 @@ class Listener:
     def __init__(self) -> None:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._lifecycle = threading.Lock()  # start() and stop() one at a time
 
     def start(self) -> bool:
+        """Start listening, once: a running listener is kept, a stopping one is
+        waited for, so there is never none and never two (each app start in
+        the tests stops and starts it)."""
         if engine.dialect.name != "postgresql":
             return False
-        self._thread = threading.Thread(target=self._run, name="realtime-listener", daemon=True)
-        self._thread.start()
-        return True
+        with self._lifecycle:
+            if self._thread is not None and self._thread.is_alive():
+                if not self._stop.is_set():
+                    return True
+                self._thread.join()  # within POLL_SECONDS: both waits watch the stop flag
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._run, name="realtime-listener", daemon=True)
+            self._thread.start()
+            return True
 
     def stop(self) -> None:
-        self._stop.set()
+        with self._lifecycle:
+            self._stop.set()
 
     def _connect(self) -> "psycopg2.extensions.connection":
         args = engine.url.translate_connect_args(username="user", database="dbname")
@@ -67,7 +77,7 @@ class Listener:
                             logger.warning("realtime.bad_payload")
             except Exception:
                 logger.exception("realtime.listener_error")
-                time.sleep(backoff)
+                self._stop.wait(backoff)  # a stop ends the pause at once
                 backoff = min(backoff * 2, MAX_BACKOFF_SECONDS)
 
 

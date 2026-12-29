@@ -58,7 +58,7 @@ def _get_user_profile(
     posts = (
         db.query(PostModel)
         .filter(PostModel.user_id == user.id, PostModel.is_draft == False)  # noqa: E712
-        .order_by(PostModel.unix_timestamp.desc())
+        .order_by(PostModel.unix_timestamp.desc(), PostModel.id.desc())
         .limit(posts_limit)
         .all()
     )
@@ -216,18 +216,23 @@ def apply_settings_update(
     defaults: dict,
     payload: BaseModel,
     db: Session,
+    extra: dict | None = None,
+    remove: tuple[str, ...] = (),
 ) -> dict:
     """Merge only the fields the client sent (`model_fields_set`) into the stored
-    settings, then commit.
+    settings, then commit, all in one write: `extra` adds stored keys the
+    caller worked out, `remove` drops stored keys.
 
     Builds a new dict rather than mutating the stored one: the column is a
     plain JSON type, so SQLAlchemy only detects a change on reassignment.
     Mutating in place meant every save after the first was silently dropped.
     """
     provided = payload.model_dump(exclude_unset=True)
+    stored = {k: v for k, v in (getattr(user, attr_name) or {}).items() if k not in remove}
     current = {
-        **(getattr(user, attr_name) or {}),
+        **stored,
         **{key: provided[key] for key in defaults if key in provided},
+        **(extra or {}),
     }
     setattr(user, attr_name, current)
     db.commit()

@@ -36,10 +36,8 @@ def list_trends(
 
 @trends_router.post("/refresh", response_model=TrendsResponse)
 def refresh_trends() -> TrendsResponse:
-    """Drop cached bundles and re-fetch all sources immediately."""
-    service.clear_cache()
-    bundles = service.get_trends(None)
-    return TrendsResponse(sources=bundles)
+    """Re-fetch all sources, at most once per cooldown (service.refresh); rate-limited per IP."""
+    return TrendsResponse(sources=service.refresh())
 
 
 def _parse_source_list(raw: str | None) -> list[str] | None:

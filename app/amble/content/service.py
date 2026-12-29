@@ -28,8 +28,7 @@ from sqlalchemy import ColumnElement, case, or_
 from sqlalchemy.orm import Query, Session
 
 from app.auth.models import User, followers
-from app.common.utils import paginate
-from app.posts.feeds import _base_feed_query
+from app.posts.feeds import _base_feed_query, spaced_page
 from app.posts.models import PostModel
 from app.posts.schema import PostResponse
 from app.posts.serializer import (
@@ -37,6 +36,7 @@ from app.posts.serializer import (
     _exclude_slopped_query,
     build_post_responses,
 )
+from app.safety.blackpill import hide_blackpill
 
 from .bindings import get_binding
 from .constants import (
@@ -358,10 +358,12 @@ def _matching_posts_query(
 ) -> Query[PostModel]:
     """The whole pipeline, shared by the live endpoint and the admin preview:
     posts the binding selects, minus what this viewer must not see (drafts,
-    slopped posts, banned authors), in the binding's ranking order."""
+    slopped posts, blackpill unless chosen, banned authors), in the binding's ranking order."""
     matching = _apply_binding_filter(_base_feed_query(db), binding, db)
     visible = _exclude_banned_authors_query(
-        _exclude_slopped_query(_exclude_drafts_query(matching), current_user, db)
+        hide_blackpill(
+            _exclude_slopped_query(_exclude_drafts_query(matching), current_user, db), current_user
+        )
     )
     followed_ids = _followed_user_ids(current_user, db) if personalise_by_follow else []
     return _order_by_binding_options(
@@ -411,7 +413,7 @@ def next_posts_for_entity(
     query = _matching_posts_query(
         db, current_user, entry.binding, entry.freshness_bias, entry.personalise_by_follow
     )
-    rows, has_more = paginate(query, offset, _clamp_limit(limit))
+    rows, has_more = spaced_page(query, offset, _clamp_limit(limit))
     if not rows:
         # Don't advance the persisted cursor: when posts appear later, the
         # player picks them up from the spot they left off.
@@ -446,7 +448,7 @@ def preview_posts_for_binding(
     preview matches what the endpoint would return.
     """
     query = _matching_posts_query(db, current_user, binding, freshness_bias, personalise_by_follow)
-    rows, has_more = paginate(query, 0, _clamp_limit(limit))
+    rows, has_more = spaced_page(query, 0, _clamp_limit(limit))
     if not rows:
         return _empty_response(entity_id)
     amble_posts = _to_amble_posts(rows, current_user, db)

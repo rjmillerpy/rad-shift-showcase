@@ -10,6 +10,13 @@ recommender-side defaults and the settings-page defaults cannot drift.
 from dataclasses import asdict
 
 from app.posts.feeds import AlgoWeights
+from app.posts.tailoring import (
+    FOLLOWED_BOOST,
+    INTEREST_BOOST,
+    INTEREST_TOPICS,
+    LEARN_KINDS,
+    PREFERRED_BOOST,
+)
 
 # ── Profile picture upload ─────────────────────────────────────────────────
 
@@ -92,6 +99,25 @@ DEFAULT_ALGO_SETTINGS: dict = {
     "slop_threshold": 0,
     "sink_community_slop": True,
     "ai_content": "show",
+    # Adults only, off until they choose (app/safety/blackpill.py, decided 2026-12-28).
+    "show_blackpill": False,
+    # Full control of your feed (roadmap Phase 3, owner decided 2026-12-28). Each
+    # default is what the feed did before the setting existed.
+    "no_algorithm": False,
+    "preferred_boost": PREFERRED_BOOST,
+    "followed_boost": FOLLOWED_BOOST,
+    "interest_boost": INTEREST_BOOST,
+    "learn_from": list(LEARN_KINDS),
+    "learning_paused": False,
+    "max_in_a_row": 0,  # no limit
+    "own_post_on_top": True,
+    "other_side": True,
+    "daily_picks": True,
+    "less_categories": [],
+    "list_mode": "automatic",  # or "manual" (only what you add) or "frozen" (kept as it was)
+    "topic_min_reactions": 1,
+    "topic_fade_days": 0,  # 0: never fade
+    "max_topics": INTEREST_TOPICS,
 }
 
 

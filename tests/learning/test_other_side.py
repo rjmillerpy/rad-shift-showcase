@@ -219,3 +219,12 @@ def test_nothing_yet_is_not_kept_so_a_later_fit_can_find_one(client, camps):
     post = camps.east_post()
     other_side._axis_cache.clear()  # the next hour's fit
     assert _other(client, camps.head)["id"] == post.id
+
+
+def test_a_kept_pick_marked_blackpill_later_goes_away(client, camps, db_session):
+    """Even for an adult who opted in: "from the other side" never shows blackpill."""
+    post = camps.east_post()
+    assert _other(client, camps.head)["id"] == post.id
+    post.blackpill = "moderator"
+    db_session.commit()
+    assert _other(client, camps.head) is None

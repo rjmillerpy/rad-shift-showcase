@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import User
 from app.common.db import get_db
 from app.common.deps import optional_user, required_user, verified_user
+from app.safety.blackpill import BlackpillBy
 from app.widgets.models import Widget
 
 from ..changes import delete_post, earlier_versions, edit_post
@@ -22,7 +23,7 @@ from ..feeds import (
     get_single_post_formatted,
     get_user_drafts_formatted,
 )
-from ..models import MAX_CONTENT_WARNING_LENGTH, AiLabel
+from ..models import MAX_CONTENT_WARNING_LENGTH, AiLabel, PostModel
 from ..reply_extras import MAX_SOURCE_QUOTE_LENGTH, MAX_SOURCE_URL_LENGTH, ReplyIntent
 from ..schema import (
     DraftsResponse,
@@ -35,10 +36,12 @@ from ..schema import (
     RepliesResponse,
     SavedPostsResponse,
     SinglePostResponse,
+    WhyThisPostResponse,
 )
 from ..search import get_full_metadata
 from ..service import create_post, publish_draft
 from ..uploads import get_multimedia_urls
+from ..why import reasons as why_reasons
 
 router = APIRouter()
 
@@ -112,6 +115,7 @@ def add_post(
     content_warning: str | None = Form(None, max_length=MAX_CONTENT_WARNING_LENGTH),
     # The author's own "Made with AI" disclosure.
     ai_generated: bool = Form(False),
+    blackpill: bool = Form(False),
     # A store widget to share in the post, played inside it.
     widget_id: int | None = Form(None),
     # A reply's extras (app/posts/reply_extras.py): what it is doing, and a
@@ -145,6 +149,7 @@ def add_post(
         is_reply=is_reply,
         content_warning=(content_warning or "").strip() or None,
         ai_label=_ai_label(ai_generated, media["ai_content_credentials"]),
+        blackpill=BlackpillBy.AUTHOR.value if blackpill else None,
         widget_id=widget_id,
         reply_intent=reply_intent,
         source_url=source_url,
@@ -192,6 +197,19 @@ def get_single_post(
     return SinglePostResponse(post=post)
 
 
+@router.get("/{post_id}/why")
+def why_this_post(
+    post_id: int,
+    current_user: User | None = Depends(optional_user),
+    db: Session = Depends(get_db),
+) -> WhyThisPostResponse:
+    """What placed this post in your algo feed: your settings and signals, in plain words."""
+    if not get_single_post_formatted(post_id, db=db, current_user=current_user):
+        raise HTTPException(status_code=404, detail="Post not found")
+    post = db.get(PostModel, post_id)
+    return WhyThisPostResponse(reasons=why_reasons(post, current_user, db))
+
+
 @router.get("/{post_id}/replies")
 def get_post_replies(
     post_id: int,
@@ -230,7 +248,14 @@ def delete_own_post(
 
 
 @router.get("/{post_id}/edits")
-def get_earlier_versions(post_id: int, db: Session = Depends(get_db)) -> EarlierVersionsResponse:
+def get_earlier_versions(
+    post_id: int,
+    current_user: User | None = Depends(optional_user),
+    db: Session = Depends(get_db),
+) -> EarlierVersionsResponse:
+    # Only for a post this reader may open (not a draft, blocked or hidden one).
+    if not get_single_post_formatted(post_id, db=db, current_user=current_user):
+        raise HTTPException(status_code=404, detail="Post not found")
     return EarlierVersionsResponse(
         versions=[
             EarlierVersion(text=edit.text, replaced_at=edit.replaced_at)

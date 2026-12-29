@@ -441,19 +441,20 @@ class TestAuthPerformance:
         """Failed login should take similar time as successful (prevent timing attacks)."""
         _signup(client, "timing_user")
 
-        # Successful login
-        _, success_time = _timed(
-            lambda: client.post(
-                "/auth/login", json={"username": "timing_user", "password": "password123"}
+        def best_of_five(password):
+            # The fastest of several tries: one try can catch a pause from
+            # elsewhere on the machine (seen at 65-77x in full runs).
+            return min(
+                _timed(
+                    lambda: client.post(
+                        "/auth/login", json={"username": "timing_user", "password": password}
+                    )
+                )[1]
+                for _ in range(5)
             )
-        )
 
-        # Failed login (wrong password — still runs bcrypt check)
-        _, fail_time = _timed(
-            lambda: client.post(
-                "/auth/login", json={"username": "timing_user", "password": "wrongpassword"}
-            )
-        )
+        success_time = best_of_five("password123")
+        fail_time = best_of_five("wrongpassword")  # still runs the bcrypt check
 
         # Should be within 5x of each other (bcrypt runs in both cases)
         ratio = max(success_time, fail_time) / max(min(success_time, fail_time), 0.001)

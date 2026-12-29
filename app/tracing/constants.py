@@ -13,7 +13,9 @@ EXPORT_TIMEOUT_SECONDS = 5
 
 # Hit every few seconds; a trace for each would bury real traffic (the same
 # routes the request log keeps at DEBUG). A comma-separated regex list.
-EXCLUDED_URLS = "/health,/metrics"
+# Not traced: probes, and search, whose URL carries what someone searched for
+# (app/safety/support.py: nothing about a search is kept).
+EXCLUDED_URLS = "/health,/metrics,/posts/search/"
 
 # Field and tag names that carry the ids into logs and Sentry events.
 TRACE_ID_KEY = "trace_id"

@@ -2,6 +2,8 @@
 
 Decided 2026-12-13: opinions are never a reason to act, however unpopular.
 Decided 2026-12-26: no pornography anywhere (the site is for 14 and over).
+Decided 2026-12-28: posts encouraging suicide or self-harm, or giving methods,
+are removed, never just labelled (roadmap Phase 2).
 Group chats can add rules of their own (app/groups/rules.py) but can't
 loosen these.
 """
@@ -32,6 +34,12 @@ SITE_RULES: tuple[SiteRule, ...] = (
         "Pornography",
         "Sexually explicit images, video, audio or writing, or links to them. Nudity in art, "
         "health or education is fine when it isn't sexual.",
+    ),
+    SiteRule(
+        "self_harm",
+        "Encouraging suicide or self-harm",
+        "Urging anyone to end their life or hurt themselves, or describing how. Talking about "
+        "how you feel, asking for help and sharing recovery are always welcome.",
     ),
     SiteRule(
         "minors",

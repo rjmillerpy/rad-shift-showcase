@@ -14,6 +14,8 @@ from sqlalchemy.orm import Query, Session
 from app.auth.models import User
 from app.community_notes.constants import NoteStatus
 from app.community_notes.models import CommunityNote
+from app.safety.blackpill import hidden_from as blackpill_hidden_from
+from app.safety.blackpill import may_see_blackpill
 
 from .constants import WIDGET_APPROVED
 from .models import PostLaugh, PostLike, PostModel, PostSave, Repost, Slop
@@ -21,9 +23,16 @@ from .reactions import batch_counts, batch_mine
 from .schema import PostResponse
 
 
-def get_ordered_model(desc: bool) -> UnaryExpression:
-    """Return the timestamp ordering clause for a post query."""
-    return PostModel.unix_timestamp.desc() if desc else PostModel.unix_timestamp.asc()
+def get_ordered_model(desc: bool) -> tuple[UnaryExpression, UnaryExpression]:
+    """Return the ordering for a post query: by timestamp, then by id.
+
+    Timestamps are whole seconds, so posts made in the same second tie; without
+    the id, Postgres may order ties differently on each query, and offset
+    paging then repeats some posts and skips others.
+    """
+    if desc:
+        return PostModel.unix_timestamp.desc(), PostModel.id.desc()
+    return PostModel.unix_timestamp.asc(), PostModel.id.asc()
 
 
 def get_metadata(post: PostModel) -> dict:
@@ -97,14 +106,21 @@ def is_quote_gone(post: PostModel) -> bool:
     return parent is None or parent.removed_at is not None or parent.deleted_at is not None
 
 
-def build_quoted_post(post: PostModel) -> dict | None:
+def quote_hidden_from(post: PostModel, viewer: User | None) -> bool:
+    """Whether the quoted post is blackpill and this reader hasn't opted in (app/safety)."""
+    parent = post.parent_post if post.parent_post_id is not None else None
+    return parent is not None and parent.blackpill is not None and not may_see_blackpill(viewer)
+
+
+def build_quoted_post(post: PostModel, viewer: User | None = None) -> dict | None:
     """Return a small dict describing the parent post being quoted, or None.
 
     The quoted post's own safety labels travel with it: a quote is a brief
     view, so a warned post shows only its warning there (frontend
-    postSafety.quotedBrief), and an AI-labelled one carries the tag.
+    postSafety.quotedBrief), and an AI-labelled one carries the tag. A
+    blackpill post quoted for someone who hasn't opted in shows as unavailable.
     """
-    if not post.parent_post or is_quote_gone(post):
+    if not post.parent_post or is_quote_gone(post) or quote_hidden_from(post, viewer):
         return None
     parent = post.parent_post
     return {
@@ -113,6 +129,7 @@ def build_quoted_post(post: PostModel) -> dict | None:
         "text": parent.text,
         "content_warning": parent.content_warning,
         "ai_label": parent.ai_label,
+        "blackpill": parent.blackpill is not None,
     }
 
 
@@ -265,11 +282,12 @@ def _build_single_response(
         is_me=is_me,
         reposted_by=(repost_map or {}).get(post.id, []) if repost_map else None,
         media_metadata=post.media_metadata,
-        quoted_post=build_quoted_post(post),
-        quote_unavailable=is_quote_gone(post),
+        quoted_post=build_quoted_post(post, current_user),
+        quote_unavailable=is_quote_gone(post) or quote_hidden_from(post, current_user),
         edited_at=post.edited_at,
         content_warning=post.content_warning,
         ai_label=post.ai_label,
+        blackpill=post.blackpill is not None,
         reply_intent=post.reply_intent,
         reply_source=post.reply_source,
         community_note=shown_notes.get(post.id),
@@ -289,9 +307,10 @@ def build_post_responses(
 ) -> list[PostResponse]:
     """Batch-build PostResponse objects, avoiding N+1 queries (rule 21/64).
 
-    Posts by anyone the viewer blocked, or who blocked the viewer, are left
-    out here, the one place every feed, search, reply list and post link
-    passes through (app/blocks).
+    Posts by anyone the viewer blocked, or who blocked the viewer, and
+    blackpill posts the viewer may not see, are left out here: the one place
+    every feed, search, reply list and post link passes through (app/blocks,
+    app/safety/blackpill).
     """
     if current_user is not None and posts:
         from app.blocks.service import blocked_either_way
@@ -299,6 +318,7 @@ def build_post_responses(
         hidden = blocked_either_way(int(current_user.id), db)
         if hidden:
             posts = [p for p in posts if p.user_id not in hidden]
+    posts = [p for p in posts if not blackpill_hidden_from(p, current_user)]
     if not posts:
         return []
 

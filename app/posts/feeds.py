@@ -10,6 +10,8 @@ from app.auth.models import User
 from app.common.utils import paginate
 from app.engagement.trending import ranked_post_ids
 from app.integrity.coordination import damped_counts
+from app.safety.blackpill import hide_blackpill
+from app.safety.bleak import LOOKBACK_PAGES, pages_before, space_page
 
 from .candidates import candidate_ids
 from .constants import MEDIA_TYPE_FILTERS
@@ -30,7 +32,15 @@ from .slop import (
     rank_keys,
     slop_ordering,
 )
-from .tailoring import Tailoring, boost, diversify, filter_posts, reader_settings
+from .tailoring import (
+    MAX_IN_A_ROW,
+    Tailoring,
+    boost,
+    diversify,
+    filter_posts,
+    limit_runs,
+    reader_settings,
+)
 
 # Recency multiplier used when translating a unix-timestamp column into a
 # score contribution comparable to engagement counts.
@@ -96,7 +106,7 @@ def get_replies_formatted(
     drafts_excluded = _exclude_drafts_query(base_query)
     replies = (
         _exclude_slopped_query(drafts_excluded, current_user, db)
-        .order_by(get_ordered_model(desc))
+        .order_by(*get_ordered_model(desc))
         .all()
     )
     return build_post_responses(replies, current_user, db)
@@ -109,9 +119,11 @@ def get_all_posts_formatted(
     offset: int = 0,
     limit: int = 20,
 ) -> tuple[list[PostResponse], bool]:
-    base_query = _base_feed_query(db).order_by(get_ordered_model(desc))
-    filtered = _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db)
-    posts, has_more = paginate(filtered, offset, limit)
+    base_query = _base_feed_query(db).order_by(*get_ordered_model(desc))
+    filtered = hide_blackpill(
+        _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db), current_user
+    )
+    posts, has_more = spaced_page(filtered, offset, limit)
     return build_post_responses(posts, current_user, db), has_more
 
 
@@ -123,11 +135,13 @@ def get_media_posts_formatted(
     limit: int = 20,
 ) -> tuple[list[PostResponse], bool]:
     """Return posts with audio/video, optionally filtered by media type."""
-    base_query = _base_feed_query(db).order_by(PostModel.unix_timestamp.desc())
+    base_query = _base_feed_query(db).order_by(*get_ordered_model(True))
     media_filter = MEDIA_TYPE_FILTERS.get(media_type, MEDIA_TYPE_FILTERS["all"])
     base_query = media_filter(base_query)
-    filtered = _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db)
-    posts, has_more = paginate(filtered, offset, limit)
+    filtered = hide_blackpill(
+        _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db), current_user
+    )
+    posts, has_more = spaced_page(filtered, offset, limit)
     return build_post_responses(posts, current_user, db), has_more
 
 
@@ -156,17 +170,35 @@ def get_followed_posts_formatted(
     offset: int = 0,
     limit: int = 20,
 ) -> tuple[list[PostResponse], bool]:
+    base_query, repost_map = _followed_query(current_user, db, desc)
+    filtered = hide_blackpill(
+        _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db), current_user
+    )
+    posts, has_more = spaced_page(filtered, offset, limit)
+    return build_post_responses(posts, current_user, db, repost_map=repost_map), has_more
+
+
+def _followed_query(
+    current_user: User, db: Session, desc: bool = True
+) -> tuple[Query[PostModel], dict]:
+    """Posts by, or reposted by, people the reader follows, newest first."""
     followed_users = current_user.followed
     followed_ids = [u.id for u in followed_users]
     repost_map, reposted_post_ids = _repost_map_for_followed(followed_users, db)
-
-    base_query = (
+    query = (
         _base_feed_query(db)
         .filter(PostModel.user_id.in_(followed_ids) | PostModel.id.in_(reposted_post_ids))
-        .order_by(get_ordered_model(desc))
+        .order_by(*get_ordered_model(desc))
     )
-    filtered = _exclude_slopped_query(_exclude_drafts_query(base_query), current_user, db)
-    posts, has_more = paginate(filtered, offset, limit)
+    return query, repost_map
+
+
+def _no_algorithm_feed(
+    current_user: User, db: Session, offset: int, limit: int
+) -> tuple[list[PostResponse], bool]:
+    """Newest first from people you follow, still with every filter you chose."""
+    query, repost_map = _followed_query(current_user, db)
+    posts, has_more = spaced_page(visible_to(query, current_user, db), offset, limit)
     return build_post_responses(posts, current_user, db, repost_map=repost_map), has_more
 
 
@@ -206,6 +238,7 @@ def _algo_score_query(
         _slop_key(flags.c.flags, settings).asc(),
         score.desc(),
         PostModel.unix_timestamp.desc(),
+        PostModel.id.desc(),
     )
 
 
@@ -213,21 +246,27 @@ def _with_damped(query: Query[PostModel], damped) -> Query[PostModel]:  # type: 
     return query if damped is None else query.outerjoin(damped, PostModel.id == damped.c.post_id)
 
 
-def _own_new_since() -> int:
-    return int(time.time()) - OWN_POST_ON_TOP_SECONDS
+def _own_new_since(viewer: User | None = None) -> int:
+    """Own posts newer than this go on top; never, for a reader who turned it off."""
+    now = int(time.time())
+    if viewer is not None and not reader_settings(viewer).get("own_post_on_top", True):
+        return now + 1
+    return now - OWN_POST_ON_TOP_SECONDS
 
 
 def _own_new_posts_first(viewer: User | None) -> list:
     """Sort keys that put the viewer's own new posts on top, newest first (none signed out)."""
     if viewer is None:
         return []
-    own_new = and_(PostModel.user_id == viewer.id, PostModel.unix_timestamp >= _own_new_since())
+    own_new = and_(
+        PostModel.user_id == viewer.id, PostModel.unix_timestamp >= _own_new_since(viewer)
+    )
     return [case((own_new, PostModel.unix_timestamp), else_=0).desc()]
 
 
 def _count_own_new(posts: list[PostModel], viewer: User | None) -> int:
     """How many posts at the start of a page are there for being the viewer's own and new."""
-    since = _own_new_since()
+    since = _own_new_since(viewer)
     count = 0
     for post in posts:
         if viewer is None or post.user_id != viewer.id or (post.unix_timestamp or 0) < since:
@@ -246,21 +285,58 @@ def _chronological_query(db: Session, settings: dict, viewer: User | None) -> Qu
             *_own_new_posts_first(viewer),
             _slop_key(flags.c.flags, settings).asc(),
             PostModel.unix_timestamp.desc(),
+            PostModel.id.desc(),
         )
     )
+
+
+def _max_in_a_row(settings: dict) -> int:
+    raw = settings.get("max_in_a_row", 0)
+    if isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0:
+        return 0
+    return min(raw, MAX_IN_A_ROW)
 
 
 def _slop_key(flags_column, settings: dict):
     return rank_key(flags_column, slop_ordering(settings), ai_content_setting(settings))
 
 
+def spaced_page(query: Query[PostModel], offset: int, limit: int) -> tuple[list[PostModel], bool]:
+    """One page with bleak posts spaced, carrying on from the page before (app/safety/bleak.py)."""
+    posts, has_more = paginate(query, offset, limit)
+    return space_page(posts, *_earlier_pages(query, offset, limit)), has_more
+
+
+def _earlier_pages(
+    query: Query[PostModel], offset: int, limit: int
+) -> tuple[list[list[PostModel]], bool]:
+    if offset % limit:  # the page size changed: earlier edges unknown (see pages_before)
+        return [], False
+    start = max(0, offset - LOOKBACK_PAGES * limit)
+    earlier = query.offset(start).limit(offset - start).all() if offset else []
+    return [earlier[i : i + limit] for i in range(0, len(earlier), limit)], start == 0
+
+
+def _earlier_ranked_pages(
+    query: Query[PostModel], offset: int, limit: int
+) -> tuple[list[list[PostModel]], bool]:
+    if offset % limit:  # the page size changed: earlier edges unknown (see pages_before)
+        return [], False
+    start = max(0, offset - LOOKBACK_PAGES * limit)
+    earlier = paginate_ranked(query, start, offset - start)[0] if offset else []
+    return [earlier[i : i + limit] for i in range(0, len(earlier), limit)], start == 0
+
+
 def visible_to(query: Query[PostModel], viewer: User | None, db: Session) -> Query[PostModel]:
-    """What every ranked feed leaves out: drafts, and per the viewer's settings
-    their slop-marked posts, AI posts, blocked topics and reacted-to posts."""
+    """What every ranked feed leaves out: drafts, blackpill posts (unless an adult
+    chose them), and per the viewer's settings their slop-marked posts, AI posts,
+    blocked topics and reacted-to posts."""
     settings = reader_settings(viewer)
     return filter_posts(
         apply_ai_setting(
-            _exclude_slopped_query(_exclude_drafts_query(query), viewer, db),
+            hide_blackpill(
+                _exclude_slopped_query(_exclude_drafts_query(query), viewer, db), viewer
+            ),
             ai_content_setting(settings),
         ),
         Tailoring.from_settings(settings),
@@ -306,13 +382,30 @@ def get_algo_posts_formatted(
     offset: int = 0,
     limit: int = 20,
 ) -> tuple[list[PostResponse], bool]:
-    """Algorithmic feed with configurable weights from user settings."""
-    candidates = candidate_ids(db, current_user, own_since=_own_new_since())
+    """Algorithmic feed with configurable weights from user settings.
+
+    With the algorithm off, it is the plain newest-first feed of people the
+    reader follows (roadmap Phase 3, "Full control of your feed").
+    """
+    settings = reader_settings(current_user)
+    if current_user is not None and settings.get("no_algorithm"):
+        return _no_algorithm_feed(current_user, db, offset, limit)
+    candidates = candidate_ids(db, current_user, own_since=_own_new_since(current_user))
     ranked = algo_ranked_query(db, current_user).filter(PostModel.id.in_(candidates))
-    posts, has_more = paginate_ranked(visible_to(ranked, current_user, db), offset, limit)
-    diversity = Tailoring.from_settings(reader_settings(current_user)).diversity
-    own_new = _count_own_new(posts, current_user)
-    ordered = posts[:own_new] + diversify(posts[own_new:], diversity, db)
+    ranked_visible = visible_to(ranked, current_user, db)
+    posts, has_more = paginate_ranked(ranked_visible, offset, limit)
+    diversity = Tailoring.from_settings(settings).diversity
+
+    def arrange(page: list[PostModel]) -> list[PostModel]:
+        """The reader's own ordering: their new posts on top, topics mixed, author runs limited."""
+        mine = _count_own_new(page, current_user)
+        rest = limit_runs(diversify(page[mine:], diversity, db), _max_in_a_row(settings))
+        return page[:mine] + rest
+
+    # Safety last: bleak spacing covers the whole page, the reader's own posts
+    # included, carrying on from the pages before (replayed the same way).
+    before, from_start = _earlier_ranked_pages(ranked_visible, offset, limit)
+    ordered = space_page(posts, before, from_start, arrange)
     return build_post_responses(ordered, current_user, db), has_more
 
 
@@ -339,7 +432,7 @@ def get_trending_posts_formatted(
     rank = {post_id: position for position, post_id in enumerate(ranked)}
     keys = rank_keys([post.id for post in visible], slop_ordering(settings), ai_content, db)
     ordered = sorted(visible, key=lambda post: (keys[post.id], rank[post.id]))
-    page = ordered[offset : offset + limit]
+    page = space_page(ordered[offset : offset + limit], *pages_before(ordered, offset, limit))
     return build_post_responses(page, current_user, db), len(ordered) > offset + limit
 
 
@@ -379,7 +472,7 @@ def get_saved_posts_formatted(
         .options(joinedload(PostModel.user), joinedload(PostModel.parent_post))
         .filter(PostModel.id.in_(post_ids))
         .filter(PostModel.is_draft == False)  # noqa: E712
-        .order_by(get_ordered_model(desc))
+        .order_by(*get_ordered_model(desc))
         .all()
     )
     return build_post_responses(posts, current_user, db, saved_override=True)
@@ -397,7 +490,7 @@ def get_user_drafts_formatted(
             PostModel.user_id == current_user.id,
             PostModel.is_draft == True,  # noqa: E712
         )
-        .order_by(get_ordered_model(desc))
+        .order_by(*get_ordered_model(desc))
         .all()
     )
     return build_post_responses(posts, current_user, db)

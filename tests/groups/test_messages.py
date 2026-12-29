@@ -5,6 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from app.groups.messages import is_emoji, mentions
+from tests.conftest import test_engine
 from tests.helpers import real_image
 
 
@@ -152,9 +153,16 @@ def test_paging(world, monkeypatch):
 
 def test_everyone_in_the_chat_gets_a_live_hint_without_the_text(world, monkeypatch):
     chat = world.chat("ann", "ben")
-    sent = []
-    monkeypatch.setattr("app.realtime.bus.hub.deliver_threadsafe", sent.append)
+    sent, wrong_path = [], []
+    # SQLite delivers straight to sockets; Postgres sends NOTIFY at commit.
+    postgres = test_engine.dialect.name == "postgresql"
+    direct, notify = (
+        (wrong_path.append, sent.extend) if postgres else (sent.append, wrong_path.extend)
+    )
+    monkeypatch.setattr("app.realtime.bus.hub.deliver_threadsafe", direct)
+    monkeypatch.setattr("app.realtime.bus._notify", lambda _conn, items: notify(items))
     world.say("ann", chat, "a secret")
+    assert wrong_path == []
     people = sorted(int(world.users[n].id) for n in ("ann", "ben"))
     assert {"u": people, "e": {"type": "group", "chat_id": chat}} in sent
     assert "a secret" not in str(sent)

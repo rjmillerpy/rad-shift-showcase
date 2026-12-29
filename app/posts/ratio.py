@@ -66,7 +66,7 @@ def ratioed_posts(user_id: int, db: Session, now: int, days: int, limit: int) ->
             _since(now, days),
             *_ratioed_filter(counts, PostModel.likes),
         )
-        .order_by(PostModel.unix_timestamp.desc())
+        .order_by(PostModel.unix_timestamp.desc(), PostModel.id.desc())
         .limit(limit)
         .all()
     )
@@ -97,7 +97,7 @@ def ratios_won(user_id: int, db: Session, now: int, days: int, limit: int) -> li
             func.coalesce(PostModel.likes, 0) > func.coalesce(parent.likes, 0),
             *_ratioed_filter(counts, parent.likes),
         )
-        .order_by(PostModel.unix_timestamp.desc())
+        .order_by(PostModel.unix_timestamp.desc(), PostModel.id.desc())
         .limit(limit)
         .all()
     )

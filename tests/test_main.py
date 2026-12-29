@@ -17,6 +17,7 @@ _ALL_PREFIXES = [
     "/blocks",
     "/realtime",
     "/notifications",
+    "/onboarding",
     "/dm",
     "/groups",
     "/integrity",

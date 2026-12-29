@@ -44,6 +44,9 @@ COMMUNITY_NOTE = Policy("community-note", limit=20, window_seconds=24 * HOUR, pe
 
 # (method, route template) -> policy; any other write gets WRITE, reads none.
 # Browsers send these by themselves; a page full of violations sends many.
+# Each real trends refresh calls every outside source; the cooldown in
+# app/trends/service.py does the rest.
+TRENDS_REFRESH = Policy("trends-refresh", limit=10, window_seconds=HOUR, per_user=False)
 CSP_REPORT = Policy("csp-report", limit=120, window_seconds=MINUTE, per_user=False)
 
 ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
@@ -67,5 +70,6 @@ ROUTE_POLICIES: dict[tuple[str, str], Policy] = {
     ("DELETE", "/widgets/{widget_id}/storage/{key}"): WIDGET_STORAGE,
     ("POST", "/notes/posts/{post_id}"): COMMUNITY_NOTE,
     ("POST", "/groups/{chat_id}/messages"): GROUP_MESSAGE,
+    ("POST", "/trends/refresh"): TRENDS_REFRESH,
 }
 WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})

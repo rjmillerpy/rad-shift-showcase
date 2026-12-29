@@ -23,6 +23,7 @@ import hashlib
 import random
 import re
 import threading
+import typing
 from collections import defaultdict
 from dataclasses import dataclass
 from typing import Any, cast
@@ -84,6 +85,9 @@ _axis_lock = threading.Lock()
 
 
 def todays_post(me: User, db: Session) -> PostResponse | None:
+    settings = typing.cast(dict[str, typing.Any] | None, me.algo_settings) or {}
+    if settings.get("no_algorithm") or not settings.get("other_side", True):
+        return None  # switched off in Settings → Algorithm
     today = now() // DAY
     row = db.get(OtherSideShown, me.id)
     if _quiet(row):
@@ -279,6 +283,7 @@ def _qualifying(authors: list[int], db: Session) -> Query[Any]:
         Post.parent_post_id.is_(None),  # no quotes: what they quote isn't checked here
         Post.content_warning.is_(None),
         Post.ai_label.is_(None),
+        Post.blackpill.is_(None),  # never, whatever the reader chose
         Post.id.not_in(noted),
         Post.id.not_in(slopped),
     )

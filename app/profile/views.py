@@ -1,13 +1,15 @@
 """Profile API endpoints — /me, /me/*-settings, uploads, the page editor, /{username}."""
 
+import typing
 from collections.abc import Callable
-from typing import get_args
+from typing import Any, get_args
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
 from sqlalchemy.orm import Session
 
 from app.admin.models import ReportTarget
 from app.admin.reports import file_report
+from app.auth.age import is_adult
 from app.auth.models import User
 from app.auth.sessions import read_token
 from app.common.auth_jwt import AuthJWT, AuthJWTException
@@ -15,7 +17,11 @@ from app.common.db import get_db
 from app.common.deps import required_user, verified_user
 from app.common.schema import MessageResponse
 from app.common.utils import get_user, is_suspended
+from app.posts.interests import learned_interests
 from app.posts.schema import ReportRequest
+from app.posts.tailoring import INTEREST_REACTIONS, MAX_PREFERRED, interests_of, reader_settings
+from app.posts.topics import normalize_topic
+from app.safety.blackpill import may_see_blackpill
 
 from .birthdate_views import birthdate_router
 from .canvas_views import canvas_router
@@ -42,6 +48,7 @@ from .schema import (
     ChronicleSettingsRequest,
     ChronicleSettingsResponse,
     ColourTheme,
+    LearnedInterestsResponse,
     Material,
     ProfileData,
     ProfilePictureReportResponse,
@@ -177,9 +184,7 @@ def update_top_friends(
 
 @profile_router.get("/me/algo-settings")
 def get_algo_settings(user: User = Depends(required_user)) -> AlgoSettingsResponse:
-    return AlgoSettingsResponse.model_validate(
-        get_merged_settings(user, "algo_settings", DEFAULT_ALGO_SETTINGS)
-    )
+    return _algo_out(user, get_merged_settings(user, "algo_settings", DEFAULT_ALGO_SETTINGS))
 
 
 @profile_router.put("/me/algo-settings")
@@ -188,8 +193,120 @@ def update_algo_settings(
     user: User = Depends(required_user),
     db: Session = Depends(get_db),
 ) -> AlgoSettingsResponse:
+    if body.show_blackpill and not is_adult(user.birthdate):  # type: ignore[arg-type]
+        raise HTTPException(status_code=403, detail=ADULTS_ONLY)
+    _preferred_within_cap(user, body)
+    extra = _one_level_per_topic(user, body)
+    kept = _list_to_keep(user, body, extra, db)
+    remove: tuple[str, ...] = ()
+    if kept is not None and body.list_mode == "frozen":
+        extra["frozen_topics"] = kept
+    elif kept is not None:
+        remove = ("frozen_topics",)
+    merged = apply_settings_update(
+        user, "algo_settings", DEFAULT_ALGO_SETTINGS, body, db, extra=extra, remove=remove
+    )
+    return _algo_out(user, merged)
+
+
+_LEVELS = ("preferred_categories", "less_categories", "blocked_categories")
+
+
+def _preferred_within_cap(user: User, body: AlgoSettingsRequest) -> None:
+    """At most MAX_PREFERRED "more" topics, except a longer list saved before the cap.
+
+    Such a list sent back unchanged (or shorter) is fine, so saving any other
+    setting never fails; it can't grow past what it was.
+    """
+    sent = body.preferred_categories
+    if sent is None or len(sent) <= MAX_PREFERRED:
+        return
+    stored = list(reader_settings(user).get("preferred_categories") or [])
+    if len(sent) > len(stored) or not set(sent) <= set(stored):
+        raise HTTPException(
+            status_code=422, detail=f"You can pick up to {MAX_PREFERRED} topics to see more of."
+        )
+
+
+def _one_level_per_topic(user: User, body: AlgoSettingsRequest) -> dict[str, Any]:
+    """A topic is "more", "less" or "block", never two: what was just sent wins.
+
+    Returns the other stored lists with the sent topics taken out. A topic
+    newly sent in two lists at once is refused; one that was already in two
+    (saved before this rule) and is sent back that way keeps the level the
+    ranking gives it (block, then less, then more), so other saves still work.
+    """
+    sent = {k: getattr(body, k) for k in _LEVELS if getattr(body, k) is not None}
+    stored = typing.cast(dict[str, Any], user.algo_settings or {})
+    old_levels = _levels_of(stored)
+    seen: dict[str, str] = {}
+    out: dict[str, Any] = {}
+    for level in reversed(_LEVELS):  # block first: the ranking's precedence
+        for topic in filter(None, map(normalize_topic, sent.get(level) or [])):
+            if seen.get(topic, level) == level:
+                seen[topic] = level
+            elif {seen[topic], level} <= old_levels.get(topic, set()):
+                out.setdefault(level, list(sent[level]))
+                out[level] = [t for t in out[level] if normalize_topic(t) != topic]
+            else:
+                raise HTTPException(status_code=422, detail=f"“{topic}” can only have one level.")
+    for level in _LEVELS:
+        if level in sent or not stored.get(level):
+            continue
+        kept = [t for t in stored[level] if normalize_topic(t) not in seen]
+        if len(kept) != len(stored[level]):
+            out[level] = kept
+    return out
+
+
+def _levels_of(settings: dict[str, Any]) -> dict[str, set[str]]:
+    """Every level each stored topic has (more than one only in older settings)."""
+    levels: dict[str, set[str]] = {}
+    for level in _LEVELS:
+        for topic in filter(None, map(normalize_topic, settings.get(level) or [])):
+            levels.setdefault(topic, set()).add(level)
+    return levels
+
+
+def _list_to_keep(
+    user: User, body: AlgoSettingsRequest, extra: dict[str, Any], db: Session
+) -> dict | None:
+    """Freezing keeps the topics as they are right now; leaving frozen forgets them.
+
+    None when nothing changes. Asking for frozen again when no list was kept
+    (an earlier save failed) keeps it now.
+    """
+    stored = typing.cast(dict[str, Any], user.algo_settings or {})
+    before = stored.get("list_mode", "automatic")
+    if body.list_mode == "frozen" and (before != "frozen" or "frozen_topics" not in stored):
+        intended = {**stored, **body.model_dump(exclude_unset=True), **extra}
+        return interests_of(user, db, live=True, settings=intended)
+    if body.list_mode is not None and body.list_mode != "frozen" and before == "frozen":
+        return {}
+    return None
+
+
+ADULTS_ONLY = "Only adults can choose to see blackpill posts."
+
+
+def _algo_out(user: User, settings: dict) -> AlgoSettingsResponse:
+    """The settings, with show_blackpill as it really applies (false for anyone not an adult)."""
     return AlgoSettingsResponse.model_validate(
-        apply_settings_update(user, "algo_settings", DEFAULT_ALGO_SETTINGS, body, db)
+        {
+            **settings,
+            "show_blackpill": may_see_blackpill(user),
+            "blackpill_allowed": is_adult(user.birthdate),  # type: ignore[arg-type]
+        }
+    )
+
+
+@profile_router.get("/me/interests")
+def get_learned_interests(
+    user: User = Depends(required_user), db: Session = Depends(get_db)
+) -> LearnedInterestsResponse:
+    """What the feed learned you like, with why; nothing new is stored."""
+    return LearnedInterestsResponse.model_validate(
+        {"topics": learned_interests(user, db), "reactions_counted": INTEREST_REACTIONS}
     )
 
 

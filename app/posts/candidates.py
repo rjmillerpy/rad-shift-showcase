@@ -49,7 +49,11 @@ def _top_level(db: Session) -> Any:
 
 def candidate_ids(db: Session, viewer: User | None, own_since: int) -> set[int]:
     """The ids of the posts the home feed should score for `viewer`."""
-    recent = _top_level(db).order_by(PostModel.unix_timestamp.desc()).limit(RECENT_CANDIDATES)
+    recent = (
+        _top_level(db)
+        .order_by(PostModel.unix_timestamp.desc(), PostModel.id.desc())
+        .limit(RECENT_CANDIDATES)
+    )
     top = _top_level(db)
     if viewer is not None:
         shown = exists().where(PostSeen.user_id == viewer.id, PostSeen.post_id == PostModel.id)
